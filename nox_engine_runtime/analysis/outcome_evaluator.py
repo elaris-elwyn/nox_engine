@@ -72,6 +72,7 @@ class TradeResult:
     candles_held: int
     exit_reason: str
     trailing_moves: int  # How many times SL was trailed
+    candle_index: int = 0  # Entry candle index for visualization
 
 
 class LiquidityFinder:
@@ -434,7 +435,8 @@ class OutcomeEvaluator:
                 mae=0,
                 candles_held=0,
                 exit_reason=f"RR < {self.min_rr} (projected: {projected_rr:.2f})",
-                trailing_moves=0
+                trailing_moves=0,
+                candle_index=entry_idx
             )
         
         # STEP 3: Simulate Trade with Trailing Logic
@@ -541,7 +543,8 @@ class OutcomeEvaluator:
             mae=round(mae, 2),
             candles_held=exit_idx - entry_idx,
             exit_reason=exit_reason,
-            trailing_moves=trailing_moves
+            trailing_moves=trailing_moves,
+            candle_index=entry_idx
         )
     
     def evaluate_all_trades(self, decisions: List[Dict]) -> List[TradeResult]:

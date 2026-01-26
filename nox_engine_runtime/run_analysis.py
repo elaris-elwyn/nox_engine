@@ -1,3 +1,4 @@
+# pyright: reportMissingImports=false, reportGeneralTypeIssues=false
 """
 NOX ENGINE - Post-Replay Analysis Runner
 
@@ -15,11 +16,19 @@ Architecture:
     Analyzer     Evaluator        Report
               ↓
     Comprehensive Performance Report
+              ↓
+    ┌─────────────┬──────────────────┐
+    │             │                  │
+    Charts      Excel Export      3D Viz
 
 Usage:
     python run_analysis.py                    # Use default files
     python run_analysis.py --log custom.json  # Custom log file
     python run_analysis.py --export           # Export to JSON
+    python run_analysis.py --excel            # Export to Excel
+    python run_analysis.py --charts           # Generate charts
+    python run_analysis.py --3d               # Generate 3D visualization
+    python run_analysis.py --all-visuals      # All visualization outputs
     
 Output Metrics:
     - Per-model win rate, avg R, max R
@@ -27,6 +36,7 @@ Output Metrics:
     - Expectancy calculations
     - R distribution analysis
     - Session-level breakdown
+    - Points/pips risked & captured
 """
 
 import json
@@ -40,6 +50,26 @@ from dataclasses import asdict
 from analysis.outcome_evaluator import OutcomeEvaluator, TradeResult
 from analysis.model_performance import ModelPerformanceAnalyzer, analyze_and_print
 from analysis.denial_accuracy import DenialAccuracyEvaluator
+
+# Visualization imports (optional - may not be installed)
+VISUALS_AVAILABLE = False
+try:
+    from visuals import (  # type: ignore
+        plot_trade_replay, plot_multiple_trades, plot_session_overview,
+        export_trades_to_excel, export_full_analysis,
+        plot_trade_3d, plot_r_progression_3d, plot_model_comparison_3d,
+        calculate_points_metrics
+    )
+    from visuals.metrics import print_metrics_report  # type: ignore
+    VISUALS_AVAILABLE = True
+except ImportError:
+    plot_trade_replay = None  # type: ignore
+    plot_session_overview = None  # type: ignore
+    export_full_analysis = None  # type: ignore
+    plot_r_progression_3d = None  # type: ignore
+    plot_model_comparison_3d = None  # type: ignore
+    calculate_points_metrics = None  # type: ignore
+    print_metrics_report = None  # type: ignore
 
 
 class NOXAnalyzer:
@@ -110,7 +140,7 @@ class NOXAnalyzer:
         # Optionally load separate candles file
         if self.candles_file:
             try:
-                import pandas as pd
+                import pandas as pd  # type: ignore[import-not-found]
                 df = pd.read_csv(self.candles_file)
                 self.candles = df.to_dict("records")
                 print(f"✅ Loaded {len(self.candles)} candles from {self.candles_file}")
@@ -310,6 +340,149 @@ class NOXAnalyzer:
             json.dump(results, f, indent=2)
         
         print(f"\n✅ Exported results to {output_file}")
+    
+    def export_excel(self, output_file: str = "nox_analysis.xlsx"):
+        """Export complete analysis to Excel with formatting"""
+        if not VISUALS_AVAILABLE:
+            print("❌ Visualization module not available. Install dependencies:")
+            print("   pip install matplotlib mplfinance openpyxl pandas")
+            return
+        
+        model_summary = self.model_analyzer.get_summary() if self.model_analyzer else {}
+        denial_summary = self.denial_analyzer.get_summary() if self.denial_analyzer else {}
+        
+        export_full_analysis(  # type: ignore[misc]
+            allowed_trades=self.allowed_results,
+            denied_trades=self.denied_results,
+            model_stats=model_summary,
+            denial_stats=denial_summary,
+            filename=output_file
+        )
+        print(f"\n✅ Exported Excel analysis to {output_file}")
+    
+    def generate_charts(self, output_dir: str = "charts"):
+        """Generate TradingView-style charts for trades"""
+        if not VISUALS_AVAILABLE:
+            print("❌ Visualization module not available. Install dependencies:")
+            print("   pip install matplotlib mplfinance openpyxl pandas")
+            return
+        
+        output_path = Path(output_dir)
+        output_path.mkdir(exist_ok=True)
+        
+        print(f"\n📊 Generating charts in {output_dir}/...")
+        
+        # Convert allowed_results to dicts for plotting
+        trade_dicts = []
+        for r in self.allowed_results:
+            trade_dicts.append({
+                "candle_index": r.candle_index,
+                "entry_price": r.entry_price,
+                "stop_loss": r.stop_loss,
+                "exit_price": r.exit_price,
+                "direction": r.direction,
+                "outcome": r.outcome,
+                "actual_r": r.actual_r,
+                "max_r": r.max_r,
+                "model": r.model
+            })
+        
+        # Generate individual trade charts (top 10 by R)
+        sorted_trades = sorted(
+            trade_dicts,
+            key=lambda x: x["actual_r"],
+            reverse=True
+        )[:10]
+        
+        for i, trade in enumerate(sorted_trades):
+            try:
+                save_file = str(output_path / f"trade_{i+1}_{trade['model']}_{trade['outcome']}.png")
+                plot_trade_replay(  # type: ignore[misc]
+                    candles=self.candles,
+                    trade=trade,
+                    candles_after=50,
+                    save_path=save_file,
+                    show=False
+                )
+            except Exception as e:
+                print(f"   ⚠️ Could not generate chart for trade {i+1}: {e}")
+        
+        # Generate session overview
+        try:
+            save_file = str(output_path / "session_overview.png")
+            plot_session_overview(  # type: ignore[misc]
+                candles=self.candles,
+                trades=trade_dicts,
+                save_path=save_file,
+                show=False
+            )
+        except Exception as e:
+            print(f"   ⚠️ Could not generate session overview: {e}")
+        
+        print(f"✅ Generated charts in {output_dir}/")
+    
+    def generate_3d_viz(self, output_dir: str = "charts"):
+        """Generate 3D trade evolution visualizations"""
+        if not VISUALS_AVAILABLE:
+            print("❌ Visualization module not available. Install dependencies:")
+            print("   pip install matplotlib mplfinance openpyxl pandas")
+            return
+        
+        output_path = Path(output_dir)
+        output_path.mkdir(exist_ok=True)
+        
+        print(f"\n🎨 Generating 3D visualizations in {output_dir}/...")
+        
+        # Convert allowed_results to dicts for plotting
+        trade_dicts = []
+        for r in self.allowed_results:
+            trade_dicts.append({
+                "candle_index": r.candle_index,
+                "entry_price": r.entry_price,
+                "stop_loss": r.stop_loss,
+                "exit_price": r.exit_price,
+                "direction": r.direction,
+                "outcome": r.outcome,
+                "actual_r": r.actual_r,
+                "max_r": r.max_r,
+                "model": r.model
+            })
+        
+        # R progression across all trades
+        try:
+            save_file = str(output_path / "3d_r_progression.png")
+            plot_r_progression_3d(  # type: ignore[misc]
+                trades=trade_dicts,
+                candles=self.candles,
+                save_path=save_file,
+                show=False
+            )
+        except Exception as e:
+            print(f"   ⚠️ Could not generate R progression: {e}")
+        
+        # Model comparison 3D
+        try:
+            save_file = str(output_path / "3d_model_comparison.png")
+            plot_model_comparison_3d(  # type: ignore[misc]
+                trades=trade_dicts,
+                candles=self.candles,
+                save_path=save_file,
+                show=False
+            )
+        except Exception as e:
+            print(f"   ⚠️ Could not generate model comparison: {e}")
+        
+        print(f"✅ Generated 3D visualizations in {output_dir}/")
+    
+    def print_points_metrics(self):
+        """Print detailed points/pips metrics"""
+        if not VISUALS_AVAILABLE:
+            print("❌ Metrics module not available. Install dependencies:")
+            print("   pip install matplotlib mplfinance openpyxl pandas")
+            return
+        
+        metrics = calculate_points_metrics(self.allowed_results)  # type: ignore[misc]
+        print_metrics_report(metrics)  # type: ignore[misc]
 
 
 def main():
@@ -343,6 +516,37 @@ def main():
         default="analysis_results.json",
         help="Output file for export (default: analysis_results.json)"
     )
+    parser.add_argument(
+        "--excel",
+        action="store_true",
+        help="Export analysis to Excel (nox_analysis.xlsx)"
+    )
+    parser.add_argument(
+        "--charts",
+        action="store_true",
+        help="Generate TradingView-style charts"
+    )
+    parser.add_argument(
+        "--3d",
+        dest="viz_3d",
+        action="store_true",
+        help="Generate 3D trade visualizations"
+    )
+    parser.add_argument(
+        "--metrics",
+        action="store_true",
+        help="Print detailed points/pips metrics"
+    )
+    parser.add_argument(
+        "--all-visuals",
+        action="store_true",
+        help="Generate all visual outputs (excel, charts, 3d)"
+    )
+    parser.add_argument(
+        "--chart-dir",
+        default="charts",
+        help="Directory for chart output (default: charts)"
+    )
     
     args = parser.parse_args()
     
@@ -357,8 +561,25 @@ def main():
         analyzer.run_analysis()
         analyzer.print_full_report()
         
+        # Points/pips metrics
+        if args.metrics or args.all_visuals:
+            analyzer.print_points_metrics()
+        
+        # JSON export
         if args.export:
             analyzer.export_results(args.output)
+        
+        # Excel export
+        if args.excel or args.all_visuals:
+            analyzer.export_excel()
+        
+        # Charts
+        if args.charts or args.all_visuals:
+            analyzer.generate_charts(args.chart_dir)
+        
+        # 3D visualizations
+        if args.viz_3d or args.all_visuals:
+            analyzer.generate_3d_viz(args.chart_dir)
     
     except FileNotFoundError as e:
         print(f"\n❌ Error: {e}")

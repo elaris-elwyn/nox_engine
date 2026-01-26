@@ -1,0 +1,11 @@
+{
+    "python.analysis.extraPaths": ["./venv/lib/python3.12/site-packages"],
+    "python.defaultInterpreterPath": "./venv/bin/python",
+    "python.analysis.typeCheckingMode": "off",
+    "python.analysis.diagnosticSeverityOverrides": {
+        "reportMissingImports": "none",
+        "reportMissingModuleSource": "none",
+        "reportGeneralTypeIssues": "none",
+        "reportOptionalMemberAccess": "none"
+    }
+}

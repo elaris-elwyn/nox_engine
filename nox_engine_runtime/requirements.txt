@@ -2,3 +2,9 @@ yfinance
 pandas
 pytz
 ccxt
+
+# Visualization (optional - for run_analysis.py visuals)
+matplotlib
+mplfinance
+openpyxl
+numpy

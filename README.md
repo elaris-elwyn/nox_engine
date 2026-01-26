@@ -224,6 +224,11 @@ NOX ENGINE (decision only)
 OUTCOME EVALUATOR (can look forward)
         ↓
 Model-wise Win Rate, R-multiples, Denial Accuracy
+        ↓
+┌─────────────┬──────────────────┬───────────────┐
+│   Charts    │   Excel Export   │   3D Viz      │
+│ TradingView │   Manual Review  │   R Evolution │
+└─────────────┴──────────────────┴───────────────┘
 ```
 
 > ⚠️ **NOX NEVER sees TP/SL** — TP/SL exists ONLY for evaluation
@@ -241,7 +246,51 @@ python run_analysis.py --log ../nox_log.json --export
 
 # Custom minimum RR (default: 2.0)
 python run_analysis.py --log ../nox_log.json --min-rr 2.5
+
+# Print detailed points/pips metrics
+python run_analysis.py --log ../nox_log.json --metrics
+
+# Export to Excel (multi-sheet workbook)
+python run_analysis.py --log ../nox_log.json --excel
+
+# Generate TradingView-style charts
+python run_analysis.py --log ../nox_log.json --charts
+
+# Generate 3D trade evolution visualization
+python run_analysis.py --log ../nox_log.json --3d
+
+# Generate ALL visual outputs
+python run_analysis.py --log ../nox_log.json --all-visuals
 ```
+
+### Visualization Dependencies
+
+```bash
+pip install matplotlib mplfinance openpyxl numpy
+```
+
+### Visualization Outputs
+
+| Command | Output | Description |
+|---------|--------|-------------|
+| `--excel` | `nox_analysis.xlsx` | Multi-sheet workbook with trades, model stats, denial analysis |
+| `--charts` | `charts/*.png` | TradingView-style candlestick charts with entry/SL/TP markers |
+| `--3d` | `charts/3d_*.png` | 3D R-progression and model comparison visualizations |
+| `--metrics` | Terminal | Detailed points risked/captured, MFE/MAE analysis |
+
+### Excel Export Contents
+
+- **Sheet 1:** Allowed Trades - Full trade journal with all columns
+- **Sheet 2:** Denied Trades - Simulated results of skipped trades
+- **Sheet 3:** Model Performance - Per-model statistics
+- **Sheet 4:** Denial Accuracy - Elite metric breakdown
+- **Sheet 5:** Dashboard - Summary with color-coded metrics
+
+### 3D Visualization Features
+
+1. **R Progression Plot** - Tracks how R builds over time for each trade
+2. **Model Comparison** - Compares R accumulation speed by model
+3. **Trade Surface** - Surface plot showing price vs time vs R
 
 ### ICT-Consistent Stop Loss Logic
 
@@ -275,6 +324,13 @@ python run_analysis.py --log ../nox_log.json --min-rr 2.5
 - R saved by correct denials
 - Quality score (0-100)
 
+**Points/Pips Analysis:**
+- Total/Average points risked
+- Total/Average points captured
+- MFE/MAE excursions
+- Capture efficiency (% of max R realized)
+- R per candle (speed of R accumulation)
+
 ### Denial Accuracy (Elite Metric)
 
 This answers: *"Was NOX correct to skip?"*
@@ -306,6 +362,17 @@ Denial Accuracy = Losing Skipped Trades / Total Skipped Trades
   
   Overall Grade: 🏆 INSTITUTIONAL GRADE
 ================================================================================
+
+======================================================================
+  📐 POINTS & METRICS ANALYSIS
+======================================================================
+  Total Points Risked: 142.50
+  Total Points Captured: 298.75
+  Avg MFE: 3.45R
+  Avg MAE: 0.32R
+  Capture Efficiency: 76.2%
+  Avg R per Candle: 0.089
+======================================================================
 ```
 
 ### Reality Check
@@ -467,6 +534,13 @@ nox_engine/
 │   │   ├── outcome_evaluator.py # ICT-consistent TP/SL evaluation
 │   │   ├── model_performance.py # Per-model win rate, R-multiples
 │   │   └── denial_accuracy.py   # Elite metric: denial accuracy
+│   │
+│   ├── visuals/                 # 📈 Visualization & Export
+│   │   ├── __init__.py
+│   │   ├── replay_chart.py      # TradingView-style candlestick charts
+│   │   ├── excel_exporter.py    # Excel workbook export
+│   │   ├── trade_3d.py          # 3D R-progression visualization
+│   │   └── metrics.py           # Points/pips calculation
 │   │
 │   └── data_feed/               # Data sources
 │       ├── fetch_historical.py  # Yahoo Finance fetcher
