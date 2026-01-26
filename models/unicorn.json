@@ -1,0 +1,52 @@
+{
+  "execution_model": "ICT_UNICORN",
+  "model_type": "entry_refinement",
+  "dependencies": {
+    "market_structure": ["MSS", "CHOCH"],
+    "liquidity": ["external_sweep", "internal_inducement"],
+    "bias": ["HTF_alignment"],
+    "location": ["premium_discount"]
+  },
+  "components": {
+    "breaker_block": {
+      "definition": "failed_order_block_after_structure_shift",
+      "role": "structural_flip_zone"
+    },
+    "fair_value_gap": {
+      "definition": "displacement_imbalance",
+      "role": "execution_precision"
+    }
+  },
+  "validation_rules": {
+    "overlap_required": true,
+    "sequence_enforced": [
+      "liquidity_sweep",
+      "structure_shift",
+      "breaker_formation",
+      "fvg_creation"
+    ]
+  },
+  "entry_logic": {
+    "entry_type": "retracement",
+    "entry_zone": "breaker_fvg_overlap",
+    "confirmation_optional": true
+  },
+  "risk_management": {
+    "stop_loss": "beyond_fvg_origin_10_20_ticks",
+    "invalidation": "close_beyond_breaker"
+  },
+  "targets": {
+    "type": "external_liquidity",
+    "examples": [
+      "equal_highs_lows",
+      "previous_day_high_low",
+      "HTF_PD_array"
+    ]
+  },
+  "timeframe_preference": ["5m", "15m"],
+  "notes": [
+    "Unicorn does not create bias",
+    "Unicorn requires displacement",
+    "Unicorn is invalid without liquidity sweep"
+  ]
+}

@@ -1,0 +1,183 @@
+{
+  "nox_engine": {
+    "version": "1.0",
+    "engine_type": "rule_based_state_machine",
+    "input_data": ["OHLC", "timestamp"],
+    "decision_style": "deterministic",
+    "execution_mode": "permission_based",
+
+    "engine_philosophy": {
+      "core_truth": "price_delivers_only_when_time_liquidity_structure_and_pd_arrays_align",
+      "priority_order": [
+        "time",
+        "liquidity",
+        "market_structure",
+        "pd_arrays",
+        "execution"
+      ],
+      "engine_behavior": "silent_until_all_conditions_met"
+    },
+
+    "engine_states": {
+      "standby": {
+        "description": "engine observes only",
+        "allowed_actions": ["analyze"],
+        "blocked_actions": ["prepare", "execute"]
+      },
+
+      "context_ready": {
+        "description": "time and liquidity context aligned",
+        "allowed_actions": ["analyze", "prepare"],
+        "blocked_actions": ["execute"]
+      },
+
+      "setup_ready": {
+        "description": "structure confirmed and pd array identified",
+        "allowed_actions": ["analyze", "prepare"],
+        "blocked_actions": ["execute"]
+      },
+
+      "execution_ready": {
+        "description": "all rules satisfied",
+        "allowed_actions": ["execute"],
+        "blocked_actions": []
+      },
+
+      "cooldown": {
+        "description": "post-execution or invalidation phase",
+        "allowed_actions": ["analyze"],
+        "blocked_actions": ["prepare", "execute"]
+      }
+    },
+
+    "time_gating_rules": {
+      "entry_permission": "killzone_active",
+      "outside_killzone": "force_standby",
+      "late_session_rule": "block_new_entries"
+    },
+
+    "liquidity_gating_rules": {
+      "required_conditions": [
+        "external_or_internal_liquidity_identified",
+        "active_liquidity_not_yet_consumed"
+      ],
+      "block_conditions": [
+        "no_clear_liquidity_target",
+        "liquidity_already_consumed"
+      ]
+    },
+
+    "structure_gating_rules": {
+      "required_conditions": [
+        "confirmed_bos_or_valid_choch_context",
+        "structure_state_defined"
+      ],
+      "block_conditions": [
+        "minor_bos_only",
+        "structure_unconfirmed",
+        "wick_only_break"
+      ]
+    },
+
+    "pd_array_gating_rules": {
+      "required_conditions": [
+        "pd_array_created_after_displacement",
+        "pd_array_aligned_with_structure",
+        "price_retracing_into_pd_array"
+      ],
+      "block_conditions": [
+        "pd_array_formed_without_displacement",
+        "pd_array_fully_mitigated",
+        "pd_array_misaligned"
+      ]
+    },
+
+    "execution_entry_rules": {
+      "entry_allowed_only_if": [
+        "engine_state == execution_ready",
+        "price_taps_pd_array",
+        "reaction_or_rejection_detected",
+        "candle_close_confirms"
+      ],
+      "entry_never_allowed_if": [
+        "entry_on_impulse",
+        "entry_without_pullback",
+        "entry_against_structure",
+        "entry_outside_killzone"
+      ]
+    },
+
+    "risk_and_safety_rules": {
+      "single_entry_per_setup": true,
+      "no_reentry_after_pd_array_failure": true,
+      "cooldown_after_execution": true,
+      "max_consecutive_losses_guard": true
+    },
+
+    "state_transition_rules": {
+      "standby_to_context_ready": [
+        "killzone_active",
+        "liquidity_identified"
+      ],
+
+      "context_ready_to_setup_ready": [
+        "structure_confirmed",
+        "displacement_detected",
+        "pd_array_created"
+      ],
+
+      "setup_ready_to_execution_ready": [
+        "price_retraces",
+        "pd_array_reached",
+        "no_invalidation"
+      ],
+
+      "execution_ready_to_cooldown": [
+        "trade_executed",
+        "setup_invalidated"
+      ],
+
+      "cooldown_to_standby": [
+        "cooldown_complete",
+        "new_session_or_new_setup"
+      ]
+    },
+
+    "setup_invalidation_rules": {
+      "invalidate_if": [
+        "opposing_liquidity_taken",
+        "structure_reset",
+        "pd_array_invalidated",
+        "time_window_expired"
+      ],
+      "effect": "force_cooldown"
+    },
+
+    "targeting_rules": {
+      "primary_targets": [
+        "opposing_liquidity",
+        "previous_high_or_low"
+      ],
+      "secondary_targets": [
+        "liquidity_void_fill",
+        "range_extreme"
+      ],
+      "exit_condition": "target_reached_or_structure_changes"
+    },
+
+    "engine_constraints": {
+      "no_prediction": true,
+      "no_indicator_dependency": true,
+      "no_overtrading": true,
+      "latest_price_leg_priority": true
+    },
+
+    "engine_axioms": {
+      "time_is_permission": true,
+      "liquidity_is_objective": true,
+      "structure_is_filter": true,
+      "pd_arrays_are_execution_tools": true,
+      "silence_is_a_position": true
+    }
+  }
+}

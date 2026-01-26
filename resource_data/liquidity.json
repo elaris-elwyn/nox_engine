@@ -1,0 +1,155 @@
+{
+  "liquidity_zones": {
+    "version": "1.0",
+    "scope": "liquidity_only",
+    "input_data": "OHLC",
+
+    "liquidity_philosophy": {
+      "core_truth": "price_moves_to_collect_liquidity_before_delivery",
+      "priority": "external_liquidity_before_internal",
+      "confirmation": "liquidity_can_be_swept_by_wick_or_close"
+    },
+
+    "ohlc_semantics": {
+      "high": "buy_side_liquidity_candidate",
+      "low": "sell_side_liquidity_candidate",
+      "wick": "liquidity_probe",
+      "close": "liquidity_run_confirmation"
+    },
+
+    "liquidity_types": {
+      "buy_side_liquidity": {
+        "definition": "resting_orders_above_highs",
+        "patterns": [
+          "equal_highs",
+          "range_high",
+          "prominent_swing_high",
+          "session_high",
+          "previous_day_high",
+          "previous_week_high"
+        ],
+        "detection_rule": "price_high_exceeds_reference_high",
+        "sweep_condition": "wick_or_close_above_reference"
+      },
+
+      "sell_side_liquidity": {
+        "definition": "resting_orders_below_lows",
+        "patterns": [
+          "equal_lows",
+          "range_low",
+          "prominent_swing_low",
+          "session_low",
+          "previous_day_low",
+          "previous_week_low"
+        ],
+        "detection_rule": "price_low_exceeds_reference_low",
+        "sweep_condition": "wick_or_close_below_reference"
+      }
+    },
+
+    "equal_high_low_detection": {
+      "equal_highs": {
+        "definition": "two_or_more_highs_within_small_price_range",
+        "pattern": "clustered_highs",
+        "purpose": "buy_side_inducement"
+      },
+      "equal_lows": {
+        "definition": "two_or_more_lows_within_small_price_range",
+        "pattern": "clustered_lows",
+        "purpose": "sell_side_inducement"
+      }
+    },
+
+    "range_liquidity": {
+      "definition": "liquidity_resting_at_range_extremes",
+      "range_identification": {
+        "high": "highest_high_of_consolidation",
+        "low": "lowest_low_of_consolidation"
+      },
+      "purpose": "accumulation_and_distribution"
+    },
+
+    "swing_liquidity": {
+      "definition": "liquidity_above_or_below_confirmed_swing_points",
+      "priority": {
+        "major_swing": "high_priority",
+        "minor_swing": "low_priority"
+      }
+    },
+
+    "session_based_liquidity": {
+      "asia_high_low": {
+        "definition": "asian_session_range_extremes",
+        "purpose": "london_and_ny_manipulation_targets"
+      },
+      "london_high_low": {
+        "definition": "london_session_extremes",
+        "purpose": "ny_delivery_targets"
+      }
+    },
+
+    "external_vs_internal_liquidity": {
+      "external_liquidity": {
+        "definition": "liquidity_outside_current_range",
+        "examples": [
+          "previous_day_high_low",
+          "previous_week_high_low",
+          "range_extremes"
+        ],
+        "priority": "highest"
+      },
+      "internal_liquidity": {
+        "definition": "liquidity_inside_current_range",
+        "examples": [
+          "minor_equal_highs_lows",
+          "internal_swings"
+        ],
+        "priority": "secondary"
+      }
+    },
+
+    "liquidity_sweep_classification": {
+      "probe": {
+        "definition": "single_wick_into_liquidity_zone",
+        "effect": "liquidity_test_only"
+      },
+      "sweep": {
+        "definition": "decisive_wick_or_close_through_liquidity",
+        "effect": "liquidity_removed"
+      },
+      "run": {
+        "definition": "strong_displacement_through_liquidity",
+        "effect": "liquidity_consumed_and_directional_bias"
+      }
+    },
+
+    "liquidity_invalidation_rules": {
+      "liquidity_zone_invalid_if": [
+        "fully_swept_and_displaced_away",
+        "multiple_runs_through_same_zone",
+        "market_structure_resets"
+      ]
+    },
+
+    "liquidity_priority_rules": {
+      "rules": [
+        "external_liquidity_has_priority_over_internal",
+        "higher_timeframe_liquidity_has_priority",
+        "most_recent_unswept_liquidity_is_active"
+      ]
+    },
+
+    "ai_liquidity_constraints": {
+      "no_liquidity_assumption_without_pattern": true,
+      "liquidity_must_be_visible_in_ohlc": true,
+      "liquidity_detection_precedes_structure_decision": true
+    },
+
+    "core_liquidity_axioms": {
+      "liquidity_is_objective_not_entry": true,
+      "price_must_take_liquidity_before_delivery": true,
+      "unswept_liquidity_attracts_price": true,
+      "consumed_liquidity_loses_relevance": true
+    }
+  }
+}

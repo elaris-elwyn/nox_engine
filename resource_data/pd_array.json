@@ -1,0 +1,169 @@
+{
+  "pd_arrays": {
+    "version": "1.0",
+    "scope": "execution_tools_only",
+    "input_data": "OHLC",
+
+    "pd_array_philosophy": {
+      "core_truth": "pd_arrays_refine_entries_not_bias",
+      "dependency": "pd_arrays_require_prior_structure_and_liquidity",
+      "activation": "pd_arrays_activate_only_after_displacement"
+    },
+
+    "general_pd_rules": {
+      "must_follow_structure_event": true,
+      "must_align_with_liquidity_context": true,
+      "must_be_reached_by_pullback": true,
+      "entries_never_on_impulse": true
+    },
+
+    "fair_value_gap": {
+      "type": "imbalance",
+      "definition": "inefficient_price_delivery",
+      "formation_pattern": "three_candle_sequence",
+
+      "bullish_fvg": {
+        "rule": "candle_2_low > candle_0_high",
+        "meaning": "upside_inefficiency"
+      },
+
+      "bearish_fvg": {
+        "rule": "candle_2_high < candle_0_low",
+        "meaning": "downside_inefficiency"
+      },
+
+      "activation_rules": [
+        "formed_after_displacement",
+        "aligned_with_market_structure"
+      ],
+
+      "entry_logic": {
+        "entry_zone": "50_percent_of_fvg",
+        "entry_condition": "price_returns_into_fvg",
+        "confirmation": "reaction_and_rejection"
+      },
+
+      "invalidation": {
+        "rule": "full_fvg_fill_and_close_through",
+        "effect": "pd_array_deactivated"
+      }
+    },
+
+    "order_block": {
+      "type": "institutional_order_zone",
+      "definition": "last_opposing_candle_before_displacement",
+
+      "bullish_order_block": {
+        "pattern": "last_bearish_candle_before_bullish_displacement",
+        "meaning": "buy_side_institutional_orders"
+      },
+
+      "bearish_order_block": {
+        "pattern": "last_bullish_candle_before_bearish_displacement",
+        "meaning": "sell_side_institutional_orders"
+      },
+
+      "activation_rules": [
+        "must_be_origin_of_displacement",
+        "must_be_respected_after_bos_or_choch"
+      ],
+
+      "entry_logic": {
+        "entry_zone": "open_to_low_high_range",
+        "confirmation": "mitigation_reaction"
+      },
+
+      "invalidation": {
+        "rule": "close_beyond_order_block_origin",
+        "effect": "order_block_failed"
+      }
+    },
+
+    "breaker_block": {
+      "type": "failed_order_block",
+      "definition": "order_block_that_failed_after_choch",
+
+      "activation_rules": [
+        "order_block_invalidated",
+        "market_structure_shift_confirmed"
+      ],
+
+      "entry_logic": {
+        "entry_zone": "former_order_block_range",
+        "usage": "reversal_execution_only"
+      },
+
+      "invalidation": {
+        "rule": "close_beyond_breaker_block_range",
+        "effect": "breaker_invalid"
+      }
+    },
+
+    "mitigation_block": {
+      "type": "partial_order_block",
+      "definition": "institutional_partial_fill_zone",
+
+      "pattern": "order_block_not_fully_mitigated",
+      "usage": "continuation_entries",
+
+      "invalidation": "full_mitigation_and_displacement_through"
+    },
+
+    "rejection_block": {
+      "type": "sharp_rejection_zone",
+      "definition": "strong_wick_rejection_followed_by_displacement",
+
+      "activation_rule": "rejection_followed_by_structure_confirmation",
+      "usage": "aggressive_entry_zone"
+    },
+
+    "balanced_price_range": {
+      "type": "mean_reversion_zone",
+      "definition": "overlapping_bullish_and_bearish_fvg",
+
+      "pattern": "price_balancing",
+      "usage": "range_or_reversal_execution",
+
+      "invalidation": "displacement_outside_range"
+    },
+
+    "liquidity_void": {
+      "type": "inefficiency_run",
+      "definition": "fast_price_movement_with_minimal_overlap",
+
+      "purpose": "price_seeks_to_rebalance",
+      "usage": "target_zone_not_entry"
+    },
+
+    "pd_array_priority": {
+      "ranking": [
+        "order_block",
+        "fair_value_gap",
+        "breaker_block",
+        "balanced_price_range",
+        "rejection_block"
+      ]
+    },
+
+    "pd_array_invalidation_rules": {
+      "global_invalidators": [
+        "market_structure_reset",
+        "opposing_displacement",
+        "multiple_failed_retests"
+      ]
+    },
+
+    "ai_pd_constraints": {
+      "no_pd_array_without_displacement": true,
+      "no_entry_without_pullback": true,
+      "pd_arrays_do_not_define_trend": true
+    },
+
+    "core_pd_axioms": {
+      "pd_arrays_refine_execution_only": true,
+      "displacement_creates_pd_arrays": true,
+      "pd_arrays_expire_after_use": true,
+      "fresh_pd_arrays_have_priority": true
+    }
+  }
+}

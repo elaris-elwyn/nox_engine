@@ -1,0 +1,116 @@
+{
+  "engine_name": "NOX_ENGINE",
+  "version": "1.0",
+  "philosophy": "Time-driven liquidity delivery engine",
+  "global_rule": "If any required layer fails, execution is denied",
+
+  "layers": {
+
+    "macro_context": {
+      "name": "MMXM",
+      "purpose": "Defines campaign narrative and intent",
+      "outputs": ["buy_program", "sell_program", "range_state"],
+      "rules": [
+        "MMXM defines directional intent only",
+        "MMXM never provides entries",
+        "If MMXM is unclear, engine stays in standby"
+      ]
+    },
+
+    "time_layer": {
+      "purpose": "Permission to trade",
+      "components": {
+        "sessions": ["Asia", "London", "NewYork_AM", "NewYork_PM"],
+        "killzones": ["London_Open", "NY_Open", "NY_AM", "NY_PM"],
+        "macros": [
+          "Hourly_Last_10_Minutes",
+          "Hourly_First_10_Minutes",
+          "NY_09:50",
+          "NY_10:10",
+          "NY_10:50",
+          "NY_11:10",
+          "NY_13:30",
+          "NY_Last_Hour"
+        ]
+      },
+      "rules": [
+        "No active time window = no trade",
+        "Time window does not define direction",
+        "Time window only increases probability of displacement"
+      ]
+    },
+
+    "liquidity_layer": {
+      "purpose": "Identify what price is targeting",
+      "external_liquidity": [
+        "PDH",
+        "PDL",
+        "PWH",
+        "PWL",
+        "NDOG",
+        "NWOG"
+      ],
+      "internal_liquidity": [
+        "Relative_Equal_Highs",
+        "Relative_Equal_Lows",
+        "Swing_Highs",
+        "Swing_Lows"
+      ],
+      "rules": [
+        "At least one valid liquidity pool must exist",
+        "Execution is allowed only after liquidity is swept or targeted",
+        "Liquidity alone never triggers entries"
+      ]
+    },
+
+    "structure_layer": {
+      "purpose": "Confirm directional change in delivery",
+      "signals": [
+        "BOS",
+        "CHoCH",
+        "MSS",
+        "CISD",
+        "Displacement"
+      ],
+      "rules": [
+        "CHoCH is a warning, not an entry",
+        "MSS or CISD is mandatory for execution",
+        "Displacement must be impulsive and imbalance-forming",
+        "Structure must align with MMXM intent"
+      ]
+    },
+
+    "pd_array_layer": {
+      "purpose": "Define execution location",
+      "priority_order": [
+        "Breaker_Block",
+        "IFVG",
+        "FVG",
+        "Order_Block",
+        "BPR",
+        "Rebalance"
+      ],
+      "rules": [
+        "PD array must be formed after displacement",
+        "Entry only allowed at or beyond 50% (Consequent Encroachment)",
+        "PD array without structure confirmation is invalid"
+      ]
+    },
+
+    "execution_layer": {
+      "purpose": "Execute or deny trade",
+      "rules": [
+        "Price must retrace into PD array",
+        "Reaction candle must confirm rejection",
+        "Stop loss must be external to liquidity",
+        "Risk must be predefined",
+        "No reaction = no trade"
+      ]
+    }
+  },
+
+  "final_guardrail": {
+    "rule": "TIME → CONTEXT → LIQUIDITY → STRUCTURE → PD ARRAY → EXECUTION",
+    "violation_policy": "Immediate trade denial"
+  }
+}

@@ -1,0 +1,53 @@
+{
+  "model_name": "ICT_VENOM_90M",
+  "model_family": "PO3",
+  "market_type": ["NASDAQ", "US Indices"],
+  "timeframe": "5m-15m",
+  "session_timezone": "New_York",
+  "initial_balance": {
+    "duration_minutes": 90,
+    "purpose": "liquidity_container",
+    "range_high": "max(high)",
+    "range_low": "min(low)"
+  },
+  "activation_conditions": {
+    "time_condition": "after_initial_balance_close",
+    "liquidity_sweep": {
+      "bullish": "sweep_range_low",
+      "bearish": "sweep_range_high"
+    }
+  },
+  "confirmation_layer": {
+    "required": false,
+    "preferred": ["MSS", "CISD"]
+  },
+  "execution": {
+    "entry_models": [
+      "FVG_retracement",
+      "BPR_retracement"
+    ],
+    "entry_zone_rule": "only_PD_arrays",
+    "invalidations": {
+      "bullish": "close_below_sweep_low",
+      "bearish": "close_above_sweep_high"
+    }
+  },
+  "risk_management": {
+    "stop_loss": "10-20_ticks_beyond_sweep",
+    "rr_minimum": "1:3"
+  },
+  "targets": {
+    "primary": "initial_balance_opposite_extreme",
+    "secondary": [
+      "previous_day_high_low",
+      "weekly_external_liquidity",
+      "equal_highs_lows"
+    ]
+  },
+  "model_type": "reversal_expansion",
+  "notes": [
+    "No trade without liquidity sweep",
+    "No trade without displacement",
+    "Time condition overrides structure noise"
+    ]
+}

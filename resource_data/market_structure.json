@@ -1,0 +1,157 @@
+{
+  "market_structure": {
+    "version": "1.0",
+    "scope": "structure_only",
+    "input_data": "OHLC",
+    "confirmation_method": "candle_close",
+
+    "ohlc_semantics": {
+      "open": "start_of_price_delivery",
+      "high": "potential_buy_side_liquidity",
+      "low": "potential_sell_side_liquidity",
+      "wick": "liquidity_probe_only",
+      "close": "confirmation_of_intent_and_structure"
+    },
+
+    "structure_state": {
+      "bullish": {
+        "definition": "confirmed_higher_highs_and_higher_lows",
+        "requirements": [
+          "sell_side_liquidity_taken",
+          "bullish_displacement",
+          "break_of_structure_up"
+        ]
+      },
+      "bearish": {
+        "definition": "confirmed_lower_highs_and_lower_lows",
+        "requirements": [
+          "buy_side_liquidity_taken",
+          "bearish_displacement",
+          "break_of_structure_down"
+        ]
+      },
+      "neutral": {
+        "definition": "no_confirmed_structure",
+        "state": "accumulation_or_range"
+      }
+    },
+
+    "swing_point_rules": {
+      "swing_high": {
+        "definition": "local_maximum_between_two_lower_highs",
+        "confirmation": "candle_close"
+      },
+      "swing_low": {
+        "definition": "local_minimum_between_two_higher_lows",
+        "confirmation": "candle_close"
+      }
+    },
+
+    "break_of_structure": {
+      "bos": {
+        "role": "trend_continuation",
+        "conditions": [
+          "existing_trend",
+          "valid_inducement_swept",
+          "strong_displacement",
+          "close_beyond_valid_swing_level"
+        ],
+        "effects": [
+          "confirm_structure",
+          "update_structural_high_or_low"
+        ]
+      },
+
+      "minor_bos": {
+        "role": "internal_price_expansion",
+        "conditions": [
+          "no_inducement_swept",
+          "internal_swing_only"
+        ],
+        "effects": [
+          "do_not_update_structure",
+          "define_new_price_leg"
+        ]
+      }
+    },
+
+    "change_of_character": {
+      "choch": {
+        "role": "potential_trend_reversal",
+        "conditions": [
+          "opposing_liquidity_taken",
+          "displacement_against_prior_trend",
+          "close_beyond_opposite_swing_level"
+        ],
+        "effects": [
+          "invalidate_previous_trend",
+          "enable_reversal_context_only"
+        ]
+      }
+    },
+
+    "higher_high_and_lower_low_confirmation": {
+      "higher_high": {
+        "trend": "bullish",
+        "confirmation_steps": [
+          "inducement_created",
+          "inducement_swept",
+          "bos_up"
+        ]
+      },
+      "higher_low": {
+        "trend": "bullish",
+        "confirmation_steps": [
+          "post_bos_pullback",
+          "inducement_swept",
+          "next_bos_up"
+        ]
+      },
+      "lower_low": {
+        "trend": "bearish",
+        "confirmation_steps": [
+          "inducement_created",
+          "inducement_swept",
+          "bos_down"
+        ]
+      },
+      "lower_high": {
+        "trend": "bearish",
+        "confirmation_steps": [
+          "post_bos_pullback",
+          "inducement_swept",
+          "next_bos_down"
+        ]
+      }
+    },
+
+    "structural_anchor_reset": {
+      "after_bullish_choch": {
+        "new_structural_low": "last_confirmed_lower_low_of_bearish_trend"
+      },
+      "after_bearish_choch": {
+        "new_structural_high": "last_confirmed_higher_high_of_bullish_trend"
+      }
+    },
+
+    "structure_integrity_rules": {
+      "structure_updates_only_on_bos": true,
+      "structure_never_updates_on_minor_bos": true,
+      "choch_does_not_equal_entry": true,
+      "wick_only_breaks_are_invalid": true
+    },
+
+    "ai_reasoning_constraints": {
+      "no_assumptions_allowed": true,
+      "all_structure_must_be_confirmed": true,
+      "latest_price_leg_has_priority": true
+    },
+
+    "core_market_structure_axioms": {
+      "structure_is_confirmed_not_assumed": true,
+      "trend_exists_only_after_bos": true,
+      "choch_is_warning_not_signal": true,
+      "minor_bos_is_noise": true
+    }
+  }
+}

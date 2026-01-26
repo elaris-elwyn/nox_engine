@@ -1,0 +1,68 @@
+{
+  "model": "ICT_MACRO_TIMES",
+  "classification": {
+    "type": "time_based_event_engine",
+    "layer": "confluence_activation",
+    "role": "volatility_and_delivery_trigger"
+  },
+  "core_principle": {
+    "definition": "short_instruction_sequence_creating_price_event",
+    "functions": ["liquidity_seek", "imbalance_repricing"]
+  },
+  "macro_rule": {
+    "standard": "last_10_minutes_and_first_10_minutes",
+    "last_hour": "macro_every_15_minutes"
+  },
+  "official_windows": {
+    "timezone": "NY_local",
+    "sessions": {
+      "london": [
+        { "start": "02:33", "end": "03:00" },
+        { "start": "04:03", "end": "04:30" }
+      ],
+      "ny_am": [
+        { "start": "08:50", "end": "09:10" },
+        { "start": "09:50", "end": "10:10" },
+        { "start": "10:50", "end": "11:10" }
+      ],
+      "ny_lunch": [
+        { "start": "11:50", "end": "12:10" }
+      ],
+      "ny_pm": [
+        { "start": "13:10", "end": "13:40" }
+      ],
+      "ny_last_hour": [
+        { "start": "15:15", "end": "15:45" }
+      ]
+    }
+  },
+  "direction_logic": {
+    "liquidity_based": {
+      "buy_side_taken": "expect_sell_side",
+      "sell_side_taken": "expect_buy_side"
+    },
+    "imbalance_based": {
+      "fvg_above": "expect_upward_delivery",
+      "fvg_below": "expect_downward_delivery"
+    }
+  },
+  "integration": {
+    "compatible_models": [
+      "SILVER_BULLET",
+      "UNICORN",
+      "VENOM",
+      "MMBM",
+      "MMSM"
+    ],
+    "usage": "confluence_only_not_standalone"
+  },
+  "invalidations": [
+    "no_liquidity_or_imbalance_present",
+    "low_volume_session"
+  ],
+  "notes": [
+    "Macros_do_not_define_entries",
+    "Macros_accelerate_existing_intent",
+    "Time_is_fixed_direction_is_contextual"
+  ]
+}

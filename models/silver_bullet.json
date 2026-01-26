@@ -1,0 +1,44 @@
+{
+  "model": "ICT_SILVER_BULLET",
+  "classification": {
+    "type": "time_based_execution_model",
+    "layer": "micro_entry",
+    "holding": "scalp_intraday"
+  },
+  "activation_window": {
+    "timezone": "NY_local",
+    "sessions": [
+      { "name": "London_Open", "start": "03:00", "end": "04:00" },
+      { "name": "NY_AM", "start": "10:00", "end": "11:00" },
+      { "name": "NY_PM", "start": "14:00", "end": "15:00" }
+    ]
+  },
+  "prerequisites": {
+    "liquidity_required": true,
+    "htf_bias_alignment": true,
+    "parent_timeframe": "15m"
+  },
+  "execution_logic": {
+    "liquidity_event": ["sweep", "run", "raid"],
+    "confirmation": ["MSS", "CISD"],
+    "entry_zone": "LTF_FVG",
+    "entry_timeframes": ["1m", "3m"]
+  },
+  "risk_management": {
+    "stop_loss": "beyond_fvg_origin",
+    "targets": [
+      "nearest_opposing_liquidity",
+      "session_low_high"
+    ]
+  },
+  "invalidations": [
+    "no_structure_shift",
+    "outside_time_window",
+    "counter_htf_bias"
+  ],
+  "notes": [
+    "Silver_Bullet_is_not_a_bias_model",
+    "Time_is_the_primary_filter",
+    "Liquidity_and_displacement_are_mandatory"
+  ]
+}

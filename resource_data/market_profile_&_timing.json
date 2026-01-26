@@ -1,0 +1,173 @@
+{
+  "market_profile": {
+    "version": "1.0",
+    "scope": "time_and_profile_only",
+    "input_data": ["OHLC", "timestamp"],
+    "timezone": "UTC+5:30",
+
+    "time_philosophy": {
+      "core_truth": "time_is_permission_for_price_delivery",
+      "rule": "price_only_delivers_objectives_at_specific_times",
+      "ai_constraint": "no_time_no_trade"
+    },
+
+    "daily_session_structure": {
+      "asia": {
+        "time": "00:30-06:30",
+        "profile_role": "accumulation_and_range_building",
+        "expected_behavior": [
+          "low_volatility",
+          "range_definition",
+          "false_breaks"
+        ],
+        "key_levels_created": [
+          "asia_high",
+          "asia_low",
+          "asia_midpoint"
+        ]
+      },
+
+      "london": {
+        "time": "12:30-15:30",
+        "profile_role": "liquidity_manipulation_and_expansion",
+        "expected_behavior": [
+          "stop_hunts",
+          "fake_breakouts",
+          "initial_displacement"
+        ],
+        "key_levels_targeted": [
+          "asia_high_low",
+          "equal_highs_lows"
+        ]
+      },
+
+      "new_york": {
+        "time": "18:30-23:00",
+        "profile_role": "true_price_delivery",
+        "expected_behavior": [
+          "trend_continuation",
+          "reversal_confirmation",
+          "range_resolution"
+        ],
+        "key_levels_targeted": [
+          "london_high_low",
+          "previous_day_high_low"
+        ]
+      }
+    },
+
+    "killzones": {
+      "london_silver_bullet": {
+        "time": "13:30-14:30",
+        "profile": "manipulation_to_delivery_window",
+        "allowed_models": [
+          "liquidity_sweep_then_reversal",
+          "breakout_then_pullback"
+        ]
+      },
+
+      "new_york_am_silver_bullet": {
+        "time": "19:30-20:30",
+        "profile": "primary_daily_delivery_window",
+        "allowed_models": [
+          "trend_continuation",
+          "true_reversal"
+        ]
+      },
+
+      "new_york_pm_silver_bullet": {
+        "time": "22:30-23:30",
+        "profile": "late_session_rebalance",
+        "allowed_models": [
+          "mean_reversion",
+          "range_completion"
+        ]
+      }
+    },
+
+    "daily_profile_models": {
+      "trending_day": {
+        "definition": "price_expands_one_direction_after_killzone",
+        "conditions": [
+          "clean_displacement",
+          "little_retrace",
+          "single_direction_delivery"
+        ]
+      },
+
+      "range_day": {
+        "definition": "price_rotates_between_high_and_low",
+        "conditions": [
+          "failed_displacement",
+          "multiple_liquidity_sweeps",
+          "balanced_closes"
+        ]
+      },
+
+      "reversal_day": {
+        "definition": "price_reverses_after_liquidity_run",
+        "conditions": [
+          "early_stop_hunt",
+          "choch_like_behavior",
+          "opposing_delivery"
+        ]
+      }
+    },
+
+    "higher_timeframe_profiles": {
+      "weekly_profile": {
+        "early_week": {
+          "days": ["Monday", "Tuesday"],
+          "behavior": "range_definition_and_liquidity_build"
+        },
+        "mid_week": {
+          "days": ["Wednesday"],
+          "behavior": "true_expansion_and_delivery"
+        },
+        "late_week": {
+          "days": ["Thursday", "Friday"],
+          "behavior": "profit_taking_and_rebalance"
+        }
+      },
+
+      "daily_profile": {
+        "daily_high_low": {
+          "definition": "previous_day_extremes",
+          "importance": "external_liquidity_targets"
+        }
+      }
+    },
+
+    "opening_range_models": {
+      "london_open_range": {
+        "time": "12:30-13:00",
+        "usage": "false_break_and_reversal_context"
+      },
+      "new_york_open_range": {
+        "time": "18:30-19:00",
+        "usage": "directional_bias_confirmation"
+      }
+    },
+
+    "time_based_invalidation": {
+      "rules": [
+        "no_new_entries_after_killzone_end",
+        "signals_outside_killzone_are_low_probability",
+        "late_entries_are_discouraged"
+      ]
+    },
+
+    "ai_time_constraints": {
+      "entries_allowed_only_in_killzones": true,
+      "structure_and_pd_arrays_ignored_outside_killzones": true,
+      "time_context_precedes_all_other_logic": true
+    },
+
+    "core_time_axioms": {
+      "time_controls_when_price_moves": true,
+      "liquidity_is_collected_before_delivery": true,
+      "sessions_have_distinct_roles": true,
+      "not_all_hours_are_equal": true
+    }
+  }
+}

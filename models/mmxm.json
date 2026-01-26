@@ -1,0 +1,57 @@
+{
+  "model": "ICT_MARKET_MAKER",
+  "variants": ["MMBM", "MMSM"],
+  "classification": {
+    "type": "price_delivery_blueprint",
+    "layer": "macro_to_micro",
+    "role": "campaign_narrative"
+  },
+  "prerequisites": {
+    "htf_structure": ["bullish_for_mmbm", "bearish_for_mmsm"],
+    "daily_bias": ["aligned_with_liquidity_draw"],
+    "pd_arrays": ["discount_for_buy", "premium_for_sell"]
+  },
+  "phases": {
+    "original_consolidation": {
+      "purpose": "create_future_liquidity_targets"
+    },
+    "engineering_liquidity": {
+      "mmbm": "sell_program_lower_highs",
+      "mmsm": "buy_program_higher_lows",
+      "purpose": "trap_early_participants"
+    },
+    "smart_money_reversal": {
+      "location": "htf_pd_array",
+      "confirmations": ["MSS", "CHOCH", "SMT", "displacement"]
+    },
+    "liquidity_hunt": {
+      "targets": [
+        "engineered_highs_lows",
+        "original_consolidation_extremes",
+        "external_liquidity"
+      ]
+    }
+  },
+  "execution_integration": {
+    "allowed_models": [
+      "UNICORN",
+      "SILVER_BULLET",
+      "VENOM",
+      "FVG",
+      "BREAKER"
+    ],
+    "entry_condition": "only_after_smart_money_reversal"
+  },
+  "risk_management": {
+    "stop_loss": "beyond_smr_swing",
+    "invalidations": [
+      "htf_structure_break",
+      "no_displacement"
+    ]
+  },
+  "notes": [
+    "MMBM_MMSM_do_not_define_entries",
+    "They_define_context_and_intent",
+    "Execution_models_depend_on_this_layer"
+  ]
+}

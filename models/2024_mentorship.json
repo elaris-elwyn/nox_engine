@@ -1,0 +1,177 @@
+{
+  "engine": {
+    "name": "NOX_ENGINE",
+    "version": "2024.1",
+    "philosophy": "Time activates price. Liquidity explains intent. PD Arrays define execution.",
+    "market_assumption": [
+      "Price seeks liquidity",
+      "Price rebalances inefficiencies",
+      "Time determines when delivery occurs"
+    ]
+  },
+
+  "core_timeframes": {
+    "bias_tf": "15m",
+    "structure_tf": "5m",
+    "execution_tf": ["1m", "15s"]
+  },
+
+  "core_sessions": {
+    "asia": {
+      "start": "18:00",
+      "key_times": ["19:00", "21:00"],
+      "purpose": "Liquidity seeding",
+      "volatility": "low"
+    },
+    "london": {
+      "purpose": "Manipulation and range creation"
+    },
+    "new_york": {
+      "news_time": "08:30",
+      "market_open": "09:30",
+      "lunch_end": "13:30",
+      "purpose": ["Expansion", "Repricing", "Rebalancing"]
+    }
+  },
+
+  "priority_draws_on_liquidity": [
+    "NWOG",
+    "NDOG",
+    "Relative Equal Highs/Lows",
+    "Previous Session High/Low",
+    "Previous Day High/Low"
+  ],
+
+  "pd_arrays": {
+    "gaps": {
+      "NDOG": {
+        "definition": "Gap between 17:00 and 18:00 NY",
+        "strength": "high",
+        "quarters": [0, 0.25, 0.5, 0.75, 1]
+      },
+      "NWOG": {
+        "definition": "Gap between Friday close and Monday open",
+        "strength": "very_high",
+        "quarters": [0, 0.25, 0.5, 0.75, 1]
+      }
+    },
+    "imbalances": {
+      "FVG": "3-candle imbalance",
+      "BISI": "bullish imbalance",
+      "SIBI": "bearish imbalance",
+      "IFVG": {
+        "definition": "First FVG formed BEFORE liquidity raid",
+        "priority": "highest"
+      }
+    },
+    "blocks": {
+      "order_block": "Institutional displacement candle",
+      "breaker_block": "Failed order block after liquidity sweep"
+    }
+  },
+
+  "liquidity_concepts": {
+    "relative_equals": {
+      "REH": "High with lower high on right",
+      "REL": "Low with higher low on right"
+    },
+    "liquidity_sweep": {
+      "definition": "Stop hunt above highs or below lows",
+      "mandatory_for": ["MSS", "IFVG activation"]
+    }
+  },
+
+  "market_structure": {
+    "MSS": {
+      "definition": "Initial shift in short-term delivery",
+      "required_for_entry": true
+    },
+    "displacement": {
+      "definition": "Fast counter-move with imbalance",
+      "validation": "Must occur after time anchor"
+    }
+  },
+
+  "execution_rules": {
+    "entry": {
+      "method": "Consequent Encroachment",
+      "level": "50%",
+      "allowed_zones": ["IFVG", "Breaker Block", "Order Block"]
+    },
+    "stop_loss": {
+      "placement": "Beyond post-liquidity-sweep high/low"
+    },
+    "take_profit": {
+      "methods": [
+        "Next draw on liquidity",
+        "Fibonacci projection"
+      ],
+      "fibonacci_levels": [0, 0.5, 1, -2, -2.5]
+    }
+  },
+
+  "time_based_models": {
+    "lecture_1": {
+      "focus": "Post 08:30 AM execution using relative equals",
+      "core_logic": "Liquidity raid → MSS → PD Array entry"
+    },
+    "lecture_2": {
+      "focus": "07:00–09:00 inversion using IFVG",
+      "core_logic": "First pre-hunt FVG becomes execution zone"
+    },
+    "lecture_3": {
+      "focus": "NDOG/NWOG as magnets",
+      "core_logic": "Gaps override relative equals"
+    },
+    "lecture_4": {
+      "focus": "News-driven delivery",
+      "core_logic": "08:30 delivers price, 09:30 confirms direction"
+    },
+    "lecture_5": {
+      "focus": "Asian session liquidity seeding",
+      "core_logic": "Prepare liquidity, do not force expansion"
+    }
+  },
+
+  "session_specific_rules": {
+    "asia": {
+      "trade_if": [
+        "NDOG present",
+        "Liquidity sequence formed",
+        "Displacement after 19:00"
+      ],
+      "avoid_if": [
+        "No displacement",
+        "Price stuck inside gap"
+      ]
+    },
+    "new_york_am": {
+      "trade_if": [
+        "News day with NDOG/NWOG",
+        "MSS after 09:30"
+      ]
+    },
+    "new_york_pm": {
+      "preferred_window": "13:30–14:30",
+      "logic": "Gap fill and rebalancing"
+    }
+  },
+
+  "risk_management": {
+    "max_trades_per_session": 1,
+    "no_trade_conditions": [
+      "No clear draw on liquidity",
+      "Time window missed",
+      "Conflicting PD Arrays"
+    ]
+  },
+
+  "engine_decision_hierarchy": [
+    "Time",
+    "NDOG / NWOG",
+    "Liquidity",
+    "Market Structure",
+    "PD Array",
+    "Execution"
+  ]
+}

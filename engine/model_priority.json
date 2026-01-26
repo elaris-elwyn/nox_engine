@@ -1,0 +1,75 @@
+{
+  "model_priority_ranking": {
+
+    "tier_0_context_only": {
+      "models": ["MMXM"],
+      "purpose": "Defines campaign intent",
+      "can_execute_trades": false
+    },
+
+    "tier_1_time_permission": {
+      "models": ["Sessions", "Killzones", "ICT_Macros"],
+      "purpose": "Activates algorithm",
+      "can_define_direction": false,
+      "can_execute_trades": false
+    },
+
+    "tier_2_liquidity_models": {
+      "models": [
+        "NDOG",
+        "NWOG",
+        "PDH_PDL",
+        "PWH_PWL",
+        "Relative_Equals"
+      ],
+      "purpose": "Defines price objective",
+      "can_execute_trades": false
+    },
+
+    "tier_3_structure_confirmation": {
+      "models": [
+        "MSS",
+        "CISD",
+        "BOS",
+        "CHoCH"
+      ],
+      "purpose": "Confirms delivery shift",
+      "execution_dependency": true
+    },
+
+    "tier_4_execution_models": {
+      "models": [
+        "Silver_Bullet",
+        "Venom",
+        "Unicorn"
+      ],
+      "purpose": "Filters entries inside time windows",
+      "dependency_rules": [
+        "Requires liquidity sweep",
+        "Requires structure confirmation",
+        "Requires valid PD array"
+      ]
+    },
+
+    "tier_5_precision_entry": {
+      "models": [
+        "Breaker_Block",
+        "IFVG",
+        "FVG",
+        "Order_Block"
+      ],
+      "purpose": "Exact entry location",
+      "final_gate": true
+    }
+  },
+
+  "disabled_logic": {
+    "rules": [
+      "No standalone CHoCH trades",
+      "No FVG trades without displacement",
+      "No Unicorn without liquidity sweep",
+      "No Silver Bullet without bias",
+      "No Macro trades without setup"
+    ]
+  }
+}
