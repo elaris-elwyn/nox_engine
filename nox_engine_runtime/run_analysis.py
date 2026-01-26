@@ -370,6 +370,12 @@ class NOXAnalyzer:
         output_path = Path(output_dir)
         output_path.mkdir(exist_ok=True)
         
+        # Create win/loss subfolders
+        win_path = output_path / "win"
+        loss_path = output_path / "loss"
+        win_path.mkdir(exist_ok=True)
+        loss_path.mkdir(exist_ok=True)
+        
         print(f"\n📊 Generating charts in {output_dir}/...")
         
         # Convert allowed_results to dicts for plotting
@@ -387,16 +393,14 @@ class NOXAnalyzer:
                 "model": r.model
             })
         
-        # Generate individual trade charts (top 10 by R)
-        sorted_trades = sorted(
-            trade_dicts,
-            key=lambda x: x["actual_r"],
-            reverse=True
-        )[:10]
+        # Separate WIN and LOSS trades
+        win_trades = [t for t in trade_dicts if t["outcome"] == "WIN"]
+        loss_trades = [t for t in trade_dicts if t["outcome"] == "LOSS"]
         
-        for i, trade in enumerate(sorted_trades):
+        print(f"   Generating {len(win_trades)} WIN charts...")
+        for i, trade in enumerate(win_trades):
             try:
-                save_file = str(output_path / f"trade_{i+1}_{trade['model']}_{trade['outcome']}.png")
+                save_file = str(win_path / f"win_{i+1:03d}_{trade['model']}_{trade['actual_r']:.1f}R.png")
                 plot_trade_replay(  # type: ignore[misc]
                     candles=self.candles,
                     trade=trade,
@@ -405,7 +409,21 @@ class NOXAnalyzer:
                     show=False
                 )
             except Exception as e:
-                print(f"   ⚠️ Could not generate chart for trade {i+1}: {e}")
+                print(f"   ⚠️ Could not generate WIN chart {i+1}: {e}")
+        
+        print(f"   Generating {len(loss_trades)} LOSS charts...")
+        for i, trade in enumerate(loss_trades):
+            try:
+                save_file = str(loss_path / f"loss_{i+1:03d}_{trade['model']}_{trade['actual_r']:.1f}R.png")
+                plot_trade_replay(  # type: ignore[misc]
+                    candles=self.candles,
+                    trade=trade,
+                    candles_after=50,
+                    save_path=save_file,
+                    show=False
+                )
+            except Exception as e:
+                print(f"   ⚠️ Could not generate LOSS chart {i+1}: {e}")
         
         # Generate session overview
         try:
@@ -419,7 +437,7 @@ class NOXAnalyzer:
         except Exception as e:
             print(f"   ⚠️ Could not generate session overview: {e}")
         
-        print(f"✅ Generated charts in {output_dir}/")
+        print(f"✅ Generated charts: {len(win_trades)} wins in {output_dir}/win/, {len(loss_trades)} losses in {output_dir}/loss/")
     
     def generate_3d_viz(self, output_dir: str = "charts"):
         """Generate 3D trade evolution visualizations"""
@@ -474,6 +492,42 @@ class NOXAnalyzer:
         
         print(f"✅ Generated 3D visualizations in {output_dir}/")
     
+    def generate_drawdown_charts(self, output_dir: str = "charts"):
+        """Generate equity curve and drawdown charts"""
+        if not VISUALS_AVAILABLE:
+            print("❌ Visualization module not available. Install dependencies:")
+            print("   pip install matplotlib mplfinance openpyxl pandas")
+            return
+        
+        from visuals.drawdown_chart import generate_drawdown_chart, generate_model_drawdown_chart
+        
+        output_path = Path(output_dir)
+        output_path.mkdir(exist_ok=True)
+        
+        print(f"\n� Generating equity curves in {output_dir}/...")
+        
+        # Main drawdown chart
+        try:
+            generate_drawdown_chart(
+                trades=self.allowed_results,
+                output_dir=output_dir,
+                show=False
+            )
+        except Exception as e:
+            print(f"   ⚠️ Could not generate drawdown chart: {e}")
+        
+        # Model comparison equity curves
+        try:
+            generate_model_drawdown_chart(
+                trades=self.allowed_results,
+                output_dir=output_dir,
+                show=False
+            )
+        except Exception as e:
+            print(f"   ⚠️ Could not generate model comparison: {e}")
+        
+        print(f"✅ Generated equity curves in {output_dir}/")
+    
     def print_points_metrics(self):
         """Print detailed points/pips metrics"""
         if not VISUALS_AVAILABLE:
@@ -509,7 +563,7 @@ def main():
     parser.add_argument(
         "--export", "-e",
         action="store_true",
-        help="Export results to JSON"
+        help="Export results to JSON (non-interactive)"
     )
     parser.add_argument(
         "--output", "-o",
@@ -517,35 +571,9 @@ def main():
         help="Output file for export (default: analysis_results.json)"
     )
     parser.add_argument(
-        "--excel",
+        "--no-menu",
         action="store_true",
-        help="Export analysis to Excel (nox_analysis.xlsx)"
-    )
-    parser.add_argument(
-        "--charts",
-        action="store_true",
-        help="Generate TradingView-style charts"
-    )
-    parser.add_argument(
-        "--3d",
-        dest="viz_3d",
-        action="store_true",
-        help="Generate 3D trade visualizations"
-    )
-    parser.add_argument(
-        "--metrics",
-        action="store_true",
-        help="Print detailed points/pips metrics"
-    )
-    parser.add_argument(
-        "--all-visuals",
-        action="store_true",
-        help="Generate all visual outputs (excel, charts, 3d)"
-    )
-    parser.add_argument(
-        "--chart-dir",
-        default="charts",
-        help="Directory for chart output (default: charts)"
+        help="Skip interactive menu (just show report)"
     )
     
     args = parser.parse_args()
@@ -561,25 +589,13 @@ def main():
         analyzer.run_analysis()
         analyzer.print_full_report()
         
-        # Points/pips metrics
-        if args.metrics or args.all_visuals:
-            analyzer.print_points_metrics()
-        
-        # JSON export
+        # JSON export if requested via CLI
         if args.export:
             analyzer.export_results(args.output)
         
-        # Excel export
-        if args.excel or args.all_visuals:
-            analyzer.export_excel()
-        
-        # Charts
-        if args.charts or args.all_visuals:
-            analyzer.generate_charts(args.chart_dir)
-        
-        # 3D visualizations
-        if args.viz_3d or args.all_visuals:
-            analyzer.generate_3d_viz(args.chart_dir)
+        # Interactive menu (unless --no-menu)
+        if not args.no_menu:
+            run_interactive_menu(analyzer)
     
     except FileNotFoundError as e:
         print(f"\n❌ Error: {e}")
@@ -589,6 +605,63 @@ def main():
     except Exception as e:
         print(f"\n❌ Unexpected error: {e}")
         raise
+
+
+def run_interactive_menu(analyzer: NOXAnalyzer):
+    """Interactive menu for post-analysis options"""
+    
+    while True:
+        print("\n" + "=" * 50)
+        print("  📊 POST-ANALYSIS OPTIONS")
+        print("=" * 50)
+        print("  1. Show Points/Pips Metrics")
+        print("  2. Export to Excel")
+        print("  3. Generate Charts (TradingView-style)")
+        print("  4. Generate 3D Visualizations")
+        print("  5. Generate Equity Curves")
+        print("  6. Export to JSON")
+        print("  7. Run All Exports & Visuals")
+        print("  8. Re-show Analysis Report")
+        print("  0. Exit")
+        print("=" * 50)
+        
+        try:
+            choice = input("\n  Enter choice [0-8]: ").strip()
+        except (EOFError, KeyboardInterrupt):
+            print("\n\n👋 Exiting...")
+            break
+        
+        if choice == "0":
+            print("\n👋 Exiting. NOX Engine keeps you clean | honest | scalable")
+            break
+        elif choice == "1":
+            analyzer.print_points_metrics()
+        elif choice == "2":
+            analyzer.export_excel()
+        elif choice == "3":
+            analyzer.generate_charts()
+        elif choice == "4":
+            analyzer.generate_3d_viz()
+        elif choice == "5":
+            analyzer.generate_drawdown_charts()
+        elif choice == "6":
+            filename = input("  Output filename [analysis_results.json]: ").strip()
+            if not filename:
+                filename = "analysis_results.json"
+            analyzer.export_results(filename)
+        elif choice == "7":
+            print("\n🚀 Running all exports and visualizations...")
+            analyzer.print_points_metrics()
+            analyzer.export_excel()
+            analyzer.generate_charts()
+            analyzer.generate_3d_viz()
+            analyzer.generate_drawdown_charts()
+            analyzer.export_results()
+            print("\n✅ All exports complete!")
+        elif choice == "8":
+            analyzer.print_full_report()
+        else:
+            print("  ❌ Invalid choice. Enter 0-8.")
 
 
 if __name__ == "__main__":

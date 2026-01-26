@@ -1,41 +1,63 @@
 """
-ICT-Consistent Outcome Evaluator
+ICT-Consistent Outcome Evaluator (v2.0 - Dynamic RR Architecture)
 
 This module evaluates NOX trade decisions AFTER replay with forward-looking data.
-Uses ICT logic for stop loss (nearest liquidity) and take profit (trailing multi-stage).
+Uses ICT logic for stop loss (nearest liquidity) and DYNAMIC RR promotion.
 
 ⚠️ IMPORTANT: This is POST-ANALYSIS ONLY
     - NOX Engine NEVER sees TP/SL
     - This evaluator CAN look forward in time
     - Used purely for measuring performance
-    
-Stop Loss Logic (ICT-Consistent):
-    Bullish: SL = nearest sell-side liquidity below entry
-        - Recent swing low
-        - EQL (Equal Lows)
-        - Session low
-    
-    Bearish: SL = nearest buy-side liquidity above entry  
-        - Recent swing high
-        - EQH (Equal Highs)
-        - Session high
 
-Take Profit Logic (Trailing Multi-Stage):
-    TP Ladder (in order):
-        1. Recent opposite swing
-        2. Session High / Low
-        3. Next external liquidity (PDH / PDL)
+================================================================================
+🔥 V2.0 ARCHITECTURE CHANGES (NO MORE FALSE INVALIDS)
+================================================================================
+
+❌ OLD (BROKEN):
+    - RR validation at ENTRY → rejected 60%+ as INVALID
+    - Lost big runners that started as <2R projections
     
-    Trailing Rules:
-        - Once 1R reached → move SL to breakeven
-        - At 2R → trail SL to last protected swing
-        - Continue until SL hit or session ends
+✅ NEW (CORRECT 2-PHASE LOGIC):
+
+    PHASE 1 - ENTRY PERMISSION (NO RR CHECK):
+        - Time OK
+        - Liquidity OK  
+        - Structure OK
+        - PD Array OK
+        → If all pass → ENTER TRADE (no RR filter)
     
-    ❌ If projected RR < 1:2 → trade INVALID for evaluation
+    PHASE 2 - RR PROMOTION (AFTER ENTRY):
+        - TradeState machine tracks progression
+        - RR is EARNED, not predicted
+        - Dynamic trailing based on MFE
+
+================================================================================
+TRADE STATE MACHINE
+================================================================================
+    OPEN → BREAKEVEN (at 1R) → TRAILING (at 2R) → RUNNER (at 3R) → EXITED
+
+    - At 1R: Move SL to breakeven
+    - At 2R: Enable trailing (lock in profit)
+    - At 3R: Unlock session targets (let it run)
+
+================================================================================
+MODEL-SPECIFIC SCORING (INSTITUTIONAL APPROACH)
+================================================================================
+    Instead of binary ALLOW/INVALID, each model has weighted scoring:
+    
+    2024_MENTORSHIP (High Precision):
+        - time: 15%, liquidity: 30%, structure: 30%, location: 25%
+        - Entry threshold: 75 (full) / 65 (half)
+    
+    SILVER_BULLET (Momentum Dependent):
+        - time: 35%, liquidity: 20%, structure: 25%, location: 20%
+        - Entry threshold: 80 (full) / 70 (scalp)
+
+================================================================================
 """
 
 from typing import Dict, List, Optional, Tuple, Any
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from enum import Enum
 import json
 
@@ -43,6 +65,29 @@ import json
 class TradeDirection(Enum):
     BULLISH = "bullish"
     BEARISH = "bearish"
+
+
+class TradeState(Enum):
+    """Trade state machine for RR promotion"""
+    OPEN = 0        # Initial state
+    BREAKEVEN = 1   # SL moved to BE (at 1R)
+    TRAILING = 2    # Active trailing (at 2R)
+    RUNNER = 3      # Session target unlocked (at 3R)
+    EXITED = 4      # Trade closed
+
+
+@dataclass
+class ModelScore:
+    """Scoring result for a model"""
+    model: str
+    time_score: float = 0.0
+    liquidity_score: float = 0.0
+    structure_score: float = 0.0
+    location_score: float = 0.0
+    momentum_score: float = 0.0
+    total_score: float = 0.0
+    grade: str = "F"  # A, B, C, F
+    size_recommendation: str = "SKIP"  # FULL, HALF, SCALP, SKIP, WATCHLIST
 
 
 @dataclass
@@ -172,17 +217,278 @@ class LiquidityFinder:
         return max(c["high"] for c in slice_candles)
 
 
+class ModelScorer:
+    """
+    Model-Specific Scoring System (Institutional Approach)
+    
+    Instead of binary ALLOW/INVALID, scores trades based on:
+        - Time quality (killzone, macro timing)
+        - Liquidity quality (sweep, EQH/EQL, PDH/PDL)
+        - Structure quality (BOS, displacement strength)
+        - Location quality (OB, FVG, Breaker)
+        - Momentum (displacement candle strength)
+    
+    Each model has different weightings based on its intent.
+    """
+    
+    # Model-specific weight configurations
+    MODEL_WEIGHTS = {
+        "2024_MENTORSHIP": {
+            "time": 15,
+            "liquidity": 30,
+            "structure": 30,
+            "location": 25,
+            "entry_full": 75,
+            "entry_half": 65,
+            "entry_watchlist": 55
+        },
+        "SILVER_BULLET": {
+            "time": 35,
+            "liquidity": 20,
+            "structure": 25,
+            "location": 20,
+            "entry_full": 80,
+            "entry_half": 70,
+            "entry_watchlist": 60
+        },
+        "MMXM": {
+            "time": 20,
+            "liquidity": 25,
+            "structure": 30,
+            "location": 25,
+            "entry_full": 75,
+            "entry_half": 65,
+            "entry_watchlist": 55
+        },
+        "UNICORN": {
+            "time": 15,
+            "liquidity": 25,
+            "structure": 25,
+            "location": 35,  # Nested OB+FVG = location matters most
+            "entry_full": 80,
+            "entry_half": 70,
+            "entry_watchlist": 60
+        },
+        # Default for unknown models
+        "DEFAULT": {
+            "time": 25,
+            "liquidity": 25,
+            "structure": 25,
+            "location": 25,
+            "entry_full": 75,
+            "entry_half": 65,
+            "entry_watchlist": 55
+        }
+    }
+    
+    def __init__(self):
+        pass
+    
+    def get_weights(self, model: str) -> Dict[str, int]:
+        """Get scoring weights for a specific model"""
+        # Normalize model name
+        model_upper = model.upper().replace(" ", "_")
+        return self.MODEL_WEIGHTS.get(model_upper, self.MODEL_WEIGHTS["DEFAULT"])
+    
+    def score_trade(self, decision: Dict[str, Any]) -> ModelScore:
+        """
+        Score a trade decision based on model-specific criteria.
+        
+        Args:
+            decision: Decision snapshot from nox_log
+        
+        Returns:
+            ModelScore with breakdown and recommendation
+        """
+        model = decision.get("model", {}).get("model_selected", "DEFAULT")
+        weights = self.get_weights(model)
+        
+        # Extract relevant data from decision
+        time_data = decision.get("time", {})
+        liquidity_data = decision.get("liquidity", {})
+        structure_data = decision.get("structure", {})
+        pd_array_data = decision.get("pd_array", {})
+        confidence = decision.get("confidence", {})
+        
+        # Calculate individual scores (0-100 each)
+        time_score = self._score_time(time_data)
+        liquidity_score = self._score_liquidity(liquidity_data)
+        structure_score = self._score_structure(structure_data)
+        location_score = self._score_location(pd_array_data)
+        momentum_score = self._score_momentum(structure_data)
+        
+        # Calculate weighted total
+        total_score = (
+            (time_score * weights["time"] / 100) +
+            (liquidity_score * weights["liquidity"] / 100) +
+            (structure_score * weights["structure"] / 100) +
+            (location_score * weights["location"] / 100)
+        )
+        
+        # Apply momentum penalty for SILVER_BULLET
+        if model.upper() == "SILVER_BULLET" and momentum_score < 50:
+            total_score -= 20
+        
+        # Determine grade and size recommendation
+        grade, size = self._get_recommendation(total_score, weights)
+        
+        return ModelScore(
+            model=model,
+            time_score=round(time_score, 1),
+            liquidity_score=round(liquidity_score, 1),
+            structure_score=round(structure_score, 1),
+            location_score=round(location_score, 1),
+            momentum_score=round(momentum_score, 1),
+            total_score=round(total_score, 1),
+            grade=grade,
+            size_recommendation=size
+        )
+    
+    def _score_time(self, time_data: Dict) -> float:
+        """Score time quality (0-100)"""
+        score = 0
+        
+        # In killzone = base score
+        if time_data.get("in_killzone", False):
+            score += 50
+            
+            # Which killzone matters
+            kz = time_data.get("current_killzone", "")
+            if kz in ["NY_AM", "LONDON_OPEN"]:
+                score += 30  # Prime killzones
+            elif kz == "NY_PM":
+                score += 20
+            else:
+                score += 10
+        
+        # Time left in killzone
+        time_left = time_data.get("time_left_in_kz", 0)
+        if time_left > 30:
+            score += 20  # Good time remaining
+        elif time_left > 15:
+            score += 10
+        
+        return min(100, score)
+    
+    def _score_liquidity(self, liquidity_data: Dict) -> float:
+        """Score liquidity quality (0-100)"""
+        score = 0
+        
+        # Liquidity taken = crucial
+        if liquidity_data.get("taken", False):
+            score += 50
+            
+            # Type of liquidity
+            liq_type = liquidity_data.get("type", "")
+            if liq_type in ["PDH", "PDL", "PWH", "PWL"]:
+                score += 30  # External liquidity = strong
+            elif liq_type in ["EQH", "EQL"]:
+                score += 25  # Equal H/L = strong
+            elif liq_type in ["session_high", "session_low"]:
+                score += 20
+            else:
+                score += 15
+        
+        # Pending liquidity as target
+        pending = liquidity_data.get("pending_targets", [])
+        if pending:
+            score += 20
+        
+        return min(100, score)
+    
+    def _score_structure(self, structure_data: Dict) -> float:
+        """Score structure quality (0-100)"""
+        score = 0
+        
+        # Structure event
+        event = structure_data.get("event", "")
+        if event:
+            score += 40
+            
+            # Event type
+            if event in ["MSS", "CHOCH"]:
+                score += 30  # Strong reversal signal
+            elif event == "BOS":
+                score += 25  # Continuation
+            else:
+                score += 15
+        
+        # Bias alignment
+        if structure_data.get("bias"):
+            score += 20
+        
+        # Displacement present
+        if structure_data.get("displacement", False):
+            score += 10
+        
+        return min(100, score)
+    
+    def _score_location(self, pd_array_data: Dict) -> float:
+        """Score location quality (0-100)"""
+        score = 0
+        
+        # In PD array
+        if pd_array_data.get("in_pd_array", False):
+            score += 50
+            
+            # PD array type
+            pd_type = pd_array_data.get("pd_array_type", "")
+            if pd_type in ["OB", "FVG"]:
+                score += 25
+            elif pd_type in ["BREAKER", "MITIGATION"]:
+                score += 20
+            else:
+                score += 15
+        
+        # Premium/Discount zone
+        zone = pd_array_data.get("zone", "")
+        if zone in ["discount", "premium"]:
+            score += 25
+        
+        return min(100, score)
+    
+    def _score_momentum(self, structure_data: Dict) -> float:
+        """Score momentum/displacement strength (0-100)"""
+        score = 50  # Base
+        
+        # Displacement strength (if available)
+        if structure_data.get("displacement", False):
+            score += 30
+        
+        # BOS strength
+        if structure_data.get("bos_strength"):
+            score += 20
+        
+        return min(100, score)
+    
+    def _get_recommendation(self, score: float, weights: Dict) -> Tuple[str, str]:
+        """Get grade and size recommendation based on score"""
+        if score >= weights["entry_full"]:
+            return ("A", "FULL_SIZE")
+        elif score >= weights["entry_half"]:
+            return ("B", "HALF_SIZE")
+        elif score >= weights["entry_watchlist"]:
+            return ("C", "WATCHLIST")
+        else:
+            return ("F", "SKIP")
+
+
 class OutcomeEvaluator:
     """
-    Post-Replay Outcome Evaluator
+    Post-Replay Outcome Evaluator (v2.0 - Dynamic RR Architecture)
     
-    Evaluates trades using ICT-consistent TP/SL logic.
     ⚠️ This is post-analysis only - NOX never sees these values.
     
+    KEY CHANGES FROM v1.0:
+        ❌ OLD: RR checked at entry → rejected 60%+ as INVALID
+        ✅ NEW: RR is EARNED through trade progression (state machine)
+    
     Features:
+        - NO RR check at entry (Phase 1 - Entry Permission)
+        - Dynamic RR promotion via state machine (Phase 2)
+        - Model-specific scoring
         - Liquidity-based stop loss
-        - Trailing take profit
-        - Minimum 1:2 RR enforcement
+        - Intelligent trailing
         - Detailed R-multiple tracking
     """
     
@@ -351,14 +657,23 @@ class OutcomeEvaluator:
         
         return targets
     
-    def evaluate_trade(self, trade_event: Dict[str, Any]) -> Optional[TradeResult]:
+    def evaluate_trade(self, trade_event: Dict[str, Any], decision: Optional[Dict] = None) -> Optional[TradeResult]:
         """
-        Evaluate a single trade with ICT-consistent TP/SL logic.
+        Evaluate a single trade with v2.0 Dynamic RR Architecture.
         
-        Uses:
-            - Liquidity-based stop loss
-            - Trailing take profit
-            - Minimum RR enforcement
+        ================================================================================
+        2-PHASE EVALUATION LOGIC
+        ================================================================================
+        
+        PHASE 1 - ENTRY PERMISSION (NO RR CHECK):
+            ✅ Just validate: time, liquidity, structure, PD array
+            ✅ If gates pass → ENTER (no RR validation here)
+            
+        PHASE 2 - RR PROMOTION (STATE MACHINE):
+            OPEN → BREAKEVEN (1R) → TRAILING (2R) → RUNNER (3R) → EXITED
+            ✅ RR is EARNED through price action, not predicted
+        
+        ================================================================================
         
         Args:
             trade_event: Dictionary containing:
@@ -367,6 +682,7 @@ class OutcomeEvaluator:
                 - direction: "bullish" or "bearish"
                 - model: Model name that triggered the trade
                 - timestamp: Entry timestamp
+            decision: Original decision snapshot (for scoring)
         
         Returns:
             TradeResult or None if trade is invalid
@@ -378,7 +694,6 @@ class OutcomeEvaluator:
         
         # Bounds check - candle_index might be 1-based or out of range
         if entry_idx < 0 or entry_idx >= len(self.candles):
-            # Try 0-based index (subtract 1 if 1-based)
             if entry_idx > 0 and (entry_idx - 1) < len(self.candles):
                 entry_idx = entry_idx - 1
             else:
@@ -390,70 +705,39 @@ class OutcomeEvaluator:
         else:
             entry_price = self.candles[entry_idx]["close"]
         
-        # STEP 1: Find Stop Loss (ICT liquidity-based)
+        # ========================================
+        # PHASE 1: ENTRY PERMISSION (NO RR CHECK)
+        # ========================================
+        # Find Stop Loss (ICT liquidity-based)
         sl_price, sl_reason = self.find_stop_loss(entry_idx, direction)
         risk = abs(entry_price - sl_price)
         
         if risk == 0:
             return None  # Invalid trade - no risk defined
         
-        # STEP 2: Check Minimum RR
-        # Find first TP target and check if 1:2 is achievable
-        tp_targets = self.find_tp_targets(entry_idx, direction, entry_price)
+        # ❌ REMOVED: RR validation at entry
+        # The old code checked projected_rr < min_rr here
+        # NEW: We enter regardless of projected RR
+        # RR will be EARNED through trade progression
         
-        if not tp_targets:
-            # Use minimum 2R projection as fallback
-            if direction == "bullish":
-                projected_tp = entry_price + (self.min_rr * risk)
-            else:
-                projected_tp = entry_price - (self.min_rr * risk)
-        else:
-            # Check if any target achieves minimum RR
-            projected_tp = tp_targets[0][0]
-            for tp, _ in tp_targets:
-                tp_distance = abs(tp - entry_price)
-                if tp_distance >= self.min_rr * risk:
-                    projected_tp = tp
-                    break
-        
-        projected_rr = abs(projected_tp - entry_price) / risk
-        if projected_rr < self.min_rr:
-            # Trade INVALID - doesn't meet minimum RR
-            return TradeResult(
-                entry_timestamp=timestamp,
-                entry_price=entry_price,
-                direction=direction,
-                model=model,
-                stop_loss=sl_price,
-                risk=risk,
-                outcome="INVALID",
-                exit_price=entry_price,
-                exit_timestamp=timestamp,
-                max_r=0,
-                actual_r=0,
-                mfe=0,
-                mae=0,
-                candles_held=0,
-                exit_reason=f"RR < {self.min_rr} (projected: {projected_rr:.2f})",
-                trailing_moves=0,
-                candle_index=entry_idx
-            )
-        
-        # STEP 3: Simulate Trade with Trailing Logic
+        # ========================================
+        # PHASE 2: RR PROMOTION (STATE MACHINE)
+        # ========================================
+        # Initialize trade state
+        state = TradeState.OPEN
         current_sl = sl_price
         trailing_moves = 0
-        max_r = 0
-        mfe = 0  # Max Favorable Excursion
-        mae = 0  # Max Adverse Excursion
+        max_r = 0.0
+        mfe = 0.0  # Max Favorable Excursion
+        mae = 0.0  # Max Adverse Excursion
         
         outcome = "LOSS"
         exit_price = sl_price
         exit_idx = len(self.candles) - 1
         exit_reason = "end_of_data"
         
-        # Track last protected swing for trailing
-        last_protected_swing = entry_price
-        be_moved = False  # Breakeven moved
+        # Track session targets (unlocked at RUNNER state)
+        session_targets_unlocked = False
         
         for i in range(entry_idx + 1, len(self.candles)):
             candle = self.candles[i]
@@ -475,50 +759,106 @@ class OutcomeEvaluator:
             mae = max(mae, current_mae)
             max_r = max(max_r, current_mfe)
             
-            # CHECK: Stop Loss Hit
-            if price_vs_sl <= 0:
-                outcome = "WIN" if max_r >= self.min_rr else "LOSS"
-                exit_price = current_sl
-                exit_idx = i
-                exit_reason = "stop_hit" if not be_moved else "trailing_stop_hit"
-                break
+            # ========================================
+            # STATE MACHINE TRANSITIONS
+            # ========================================
             
-            # TRAILING LOGIC
-            # At 1R: Move SL to breakeven
-            if current_mfe >= self.trail_after_r and not be_moved:
-                current_sl = entry_price
-                be_moved = True
+            # OPEN → BREAKEVEN (at 1R)
+            if state == TradeState.OPEN and current_mfe >= 1.0:
+                current_sl = entry_price  # Move SL to breakeven
+                state = TradeState.BREAKEVEN
                 trailing_moves += 1
             
-            # At 2R+: Trail SL to last protected swing
-            if current_mfe >= 2.0:
-                outcome = "WIN"  # Minimum target achieved
+            # BREAKEVEN → TRAILING (at 2R)
+            if state == TradeState.BREAKEVEN and current_mfe >= 2.0:
+                state = TradeState.TRAILING
+                # Enable swing-based trailing
+            
+            # TRAILING → RUNNER (at 3R)
+            if state == TradeState.TRAILING and current_mfe >= 3.0:
+                state = TradeState.RUNNER
+                session_targets_unlocked = True
+            
+            # ========================================
+            # CHECK: Stop Loss Hit
+            # ========================================
+            if price_vs_sl <= 0:
+                state = TradeState.EXITED
                 
-                # Find new trailing stop (last swing in our favor)
+                # Determine outcome based on state when stopped
+                if max_r >= 2.0:
+                    outcome = "WIN"
+                elif max_r >= 1.0:
+                    outcome = "WIN"  # Breakeven or small win
+                    exit_reason = "breakeven_stop"
+                else:
+                    outcome = "LOSS"
+                
+                exit_price = current_sl
+                exit_idx = i
+                if trailing_moves > 1:
+                    exit_reason = "trailing_stop_hit"
+                elif trailing_moves == 1:
+                    exit_reason = "breakeven_stop_hit"
+                else:
+                    exit_reason = "initial_stop_hit"
+                break
+            
+            # ========================================
+            # TRAILING LOGIC (when in TRAILING/RUNNER state)
+            # ========================================
+            if state in [TradeState.TRAILING, TradeState.RUNNER]:
+                # Trail SL to last protected swing
                 if direction == "bullish":
-                    # Trail below recent swing low
                     recent_swings = self.liquidity_finder.find_swing_lows(self.candles, i)
                     valid_swings = [s for s in recent_swings if s > entry_price and s < high]
                     if valid_swings:
                         new_sl = max(valid_swings)  # Highest swing low
                         if new_sl > current_sl:
                             current_sl = new_sl
-                            last_protected_swing = new_sl
                             trailing_moves += 1
                 else:
-                    # Trail above recent swing high
                     recent_swings = self.liquidity_finder.find_swing_highs(self.candles, i)
                     valid_swings = [s for s in recent_swings if s < entry_price and s > low]
                     if valid_swings:
                         new_sl = min(valid_swings)  # Lowest swing high
                         if new_sl < current_sl:
                             current_sl = new_sl
-                            last_protected_swing = new_sl
                             trailing_moves += 1
+            
+            # ========================================
+            # SESSION TARGET CHECK (RUNNER state only)
+            # ========================================
+            if state == TradeState.RUNNER and session_targets_unlocked:
+                if direction == "bullish":
+                    session_high = self.liquidity_finder.get_session_high(self.candles, i, self.session_candles)
+                    if high >= session_high:
+                        outcome = "WIN"
+                        exit_price = session_high
+                        exit_idx = i
+                        exit_reason = "session_target_reached"
+                        state = TradeState.EXITED
+                        break
+                else:
+                    session_low = self.liquidity_finder.get_session_low(self.candles, i, self.session_candles)
+                    if low <= session_low:
+                        outcome = "WIN"
+                        exit_price = session_low
+                        exit_idx = i
+                        exit_reason = "session_target_reached"
+                        state = TradeState.EXITED
+                        break
         
-        # Calculate actual R achieved
+        # ========================================
+        # CALCULATE ACTUAL R ACHIEVED
+        # ========================================
         if outcome == "WIN":
-            actual_r = max_r if exit_reason != "stop_hit" else (abs(exit_price - entry_price) / risk)
+            if exit_reason == "session_target_reached":
+                actual_r = abs(exit_price - entry_price) / risk
+            elif exit_reason in ["trailing_stop_hit", "breakeven_stop_hit"]:
+                actual_r = abs(exit_price - entry_price) / risk
+            else:
+                actual_r = max_r
         else:
             actual_r = -1.0  # Full loss
         

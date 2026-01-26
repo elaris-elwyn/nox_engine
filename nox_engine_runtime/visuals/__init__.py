@@ -29,6 +29,10 @@ from .metrics import (
     calculate_session_metrics,
     TradeMetrics
 )
+from .drawdown_chart import (
+    generate_drawdown_chart,
+    generate_model_drawdown_chart
+)
 
 __all__ = [
     # Charts
@@ -45,5 +49,8 @@ __all__ = [
     # Metrics
     "calculate_points_metrics",
     "calculate_session_metrics",
-    "TradeMetrics"
+    "TradeMetrics",
+    # Drawdown
+    "generate_drawdown_chart",
+    "generate_model_drawdown_chart"
 ]

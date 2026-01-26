@@ -31,14 +31,20 @@ def main():
     # - legacy: Simple confidence only (recommended for now)
     FSM_MODE = "legacy"
     
-    # Data Configuration
-    SYMBOL = "^NDX"        # Symbol to fetch (^NDX = Nasdaq, ^GSPC = S&P500)
-    INTERVAL = "15m"       # Candle interval: 1m, 5m, 15m, 30m, 1h, 1d
+    # Data Provider Configuration
+    # Options: "polygon", "databento", "ibkr", "csv", "yahoo"
+    # Set API key via: export NOX_API_KEY=your_key
+    DATA_PROVIDER = "yahoo"  # Change to "polygon" for CME futures
     
-    # Date Range (use EITHER date range OR lookback_days)
+    # Symbol Configuration
+    # Yahoo: ^NDX, ^GSPC, BTC-USD (indices only, no futures)
+    # Polygon/Databento/IBKR: NQ, ES, CL, GC, YM (actual CME futures)
+    SYMBOL = "^NDX"
+    INTERVAL = "1m"       # Candle interval: 1m, 5m, 15m, 30m, 1h, 1d
+    
+    # Date Range
     START_DATE = "2025-12-10"   # Format: "YYYY-MM-DD"
     END_DATE = "2026-01-10"     # Format: "YYYY-MM-DD"
-    # LOOKBACK_DAYS = 5         # Uncomment to use days instead of date range
     
     REPLAY_SPEED = 0.02    # Seconds between candles (0 = instant)
     # ============================================
@@ -76,9 +82,14 @@ def main():
     processor = CandleProcessor(engine)
 
     # Fetch historical data
-    print("Fetching historical data...")
-    df = fetch_historical_data(SYMBOL, INTERVAL, start_date=START_DATE, end_date=END_DATE)
-    print(f"Loaded {len(df)} candles\n")
+    df = fetch_historical_data(
+        SYMBOL,
+        INTERVAL,
+        start_date=START_DATE,
+        end_date=END_DATE,
+        provider=DATA_PROVIDER
+    )
+    print(f"")
     
     # Run replay
     print("Starting replay...")

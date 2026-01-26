@@ -203,11 +203,16 @@ def plot_trade_replay(
         style=style,
         addplot=addplots,
         title=title,
-        ylabel='Price',
+        ylabel='',
         figsize=figsize,
         returnfig=True,
         tight_layout=True
     )
+    
+    # Move price axis to right side
+    axes[0].yaxis.set_label_position('right')
+    axes[0].yaxis.tick_right()
+    axes[0].set_ylabel('Price', fontsize=10)
     
     # Add legend manually
     legend_elements = [
