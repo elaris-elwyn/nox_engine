@@ -13,91 +13,92 @@ except ImportError:
 
 class ModelEnforcer:
     """
-    Model Priority Enforcer v2.1 - Tiered Execution + Risk Management
+    Model Priority Enforcer v3.0 - Locked Model Set + Hard Trade Limits
     
     Ensures only ONE model can speak based on conditions.
     MMXM never executes - it only provides context.
     
     ═══════════════════════════════════════════════════════════════════════════
-    TIER SYSTEM (Institutional Hierarchy)
+    v3.0 - FINAL LOCKED MODEL SET (January 2026)
     ═══════════════════════════════════════════════════════════════════════════
     
-    TIER 1 (Primary Capital Allocation):
-        - 2024_MENTORSHIP: HTF narrative runner (40-50% WR, expects runners)
-        - SILVER_BULLET: Precision scalp (35-45% WR, 2-3R targets)
+    ACTIVE MODELS (LOCKED):
+        - 2024_MENTORSHIP: Primary execution (runner exits)
+        - SILVER_BULLET: Secondary execution (fixed TP)
     
-    TIER 2 (Asymmetric Add-ons - CONDITIONAL EXECUTION):
-        - UNICORN: Reversal continuation (25-35% WR, 5R+ or BE)
-        - VENOM: Range sweep reversal (20-30% WR, binary outcome)
-    
-    ⚠️ TIER 2 RULE: Only execute if TIER 1 HTF bias already confirmed!
+    DISABLED MODELS (REMOVED):
+        - UNICORN ❌ (statistical noise, inconsistent)
+        - VENOM ❌ (too complex, edge dilution)
+        - MMXM ❌ (context only, never executes)
     
     ═══════════════════════════════════════════════════════════════════════════
-    v2.1 ADDITIONS - Risk Management Integration
+    HARD TRADE LIMITS (NON-NEGOTIABLE)
     ═══════════════════════════════════════════════════════════════════════════
     
-    - Model Weight Optimizer: Capital allocation based on risk-adjusted expectancy
-    - Risk Budget Engine: Prop-firm compliant risk controls
-    - Dynamic risk sizing based on model performance
+    MAX_TRADES_PER_SESSION = 1
+    MAX_TRADES_PER_DAY = 2
+    
+    ═══════════════════════════════════════════════════════════════════════════
+    DYNAMIC RR FILTER
+    ═══════════════════════════════════════════════════════════════════════════
+    
+    2024_MENTORSHIP: min RR = 2.0 (expects runners)
+    SILVER_BULLET: min RR = 1.8 (precision scalp)
     """
     
     # ═══════════════════════════════════════════════════════════════════════════
-    # TIER DEFINITIONS
+    # LOCKED MODEL SET (v3.0)
     # ═══════════════════════════════════════════════════════════════════════════
     
-    TIER_1_MODELS = ["2024_MENTORSHIP", "SILVER_BULLET"]
-    TIER_2_MODELS = ["UNICORN", "VENOM"]
+    ENABLED_MODELS = ["2024_MENTORSHIP", "SILVER_BULLET"]
+    DISABLED_MODELS = ["UNICORN", "VENOM", "MMXM"]
     
     # ═══════════════════════════════════════════════════════════════════════════
-    # MODEL-SPECIFIC RISK PROFILES (Risk-normalized, not trade-normalized)
+    # HARD TRADE LIMITS (NON-NEGOTIABLE)
+    # ═══════════════════════════════════════════════════════════════════════════
+    
+    MAX_TRADES_PER_SESSION = 1
+    MAX_TRADES_PER_DAY = 2
+    
+    # ═══════════════════════════════════════════════════════════════════════════
+    # MODEL-SPECIFIC RISK PROFILES (v3.0 - Cleaned)
     # ═══════════════════════════════════════════════════════════════════════════
     
     MODEL_RISK_PROFILES = {
         "2024_MENTORSHIP": {
-            "risk_multiplier": 1.0,     # Full 1R
-            "expectation": "runner",     # HTF targets
-            "exit_style": "htf_aware",   # Trail to HTF liquidity
-            "be_threshold_r": 2.0,       # BE at 2R (not 1R)
-            "trail_start_r": 3.0,        # Start trailing at 3R
-            "min_rr": 1.5,               # Minimum RR to enter
-            "max_hold_candles": 200,     # Can hold for hours
+            "risk_multiplier": 1.0,      # Full 1R
+            "expectation": "runner",      # HTF targets, let it run
+            "exit_style": "htf_trailing", # HTF-aware trailing only
+            "be_threshold_r": 1.0,        # BE at 1R
+            "trail_start_r": 2.0,         # No trail until 2R
+            "partial_at_r": 3.0,          # Optional partial at 3R
+            "min_rr": 2.0,                # ⚠️ STRICT: Min RR = 2.0
+            "max_hold_candles": 200,      # Can hold for hours
         },
         "SILVER_BULLET": {
-            "risk_multiplier": 0.75,    # 0.75R (reduced risk)
-            "expectation": "2-3R",       # Session capture
-            "exit_style": "session",     # Session high/low
-            "be_threshold_r": 1.5,       # BE at 1.5R
-            "trail_start_r": 2.0,        # Trail at 2R
-            "min_rr": 1.5,               # Minimum RR to enter
-            "max_hold_candles": 60,      # 1 hour max
-        },
-        "UNICORN": {
-            "risk_multiplier": 0.5,     # 0.5R (half risk - binary)
-            "expectation": "5R+_or_BE",  # Big or scratch
-            "exit_style": "aggressive",  # Tight trail
-            "be_threshold_r": 1.2,       # Quick BE
-            "trail_start_r": 2.0,        # Aggressive trail
-            "min_rr": 2.0,               # Higher RR required
-            "max_hold_candles": 80,      # Limited hold time
-        },
-        "VENOM": {
-            "risk_multiplier": 0.5,     # 0.5R (half risk - snap trade)
-            "expectation": "binary",     # Fast or scratch
-            "exit_style": "snap",        # Exit quickly
-            "be_threshold_r": 1.0,       # Immediate BE
-            "trail_start_r": 1.5,        # Tight trail
-            "min_rr": 1.5,               # Minimum RR
-            "max_hold_candles": 30,      # 30 candles max (snap!)
+            "risk_multiplier": 0.75,     # 0.75R (reduced risk)
+            "expectation": "2-3R_fixed",  # Fixed TP, no runners
+            "exit_style": "fixed_tp",     # NO trailing, just TP
+            "be_threshold_r": 1.5,        # BE + Partial at 1.5R
+            "partial_at_r": 1.5,          # Take 50% at 1.5R
+            "tp_at_r": 2.5,               # Hard TP at 2.5R
+            "min_rr": 1.8,                # ⚠️ STRICT: Min RR = 1.8
+            "max_hold_candles": 60,       # 1 hour max
         },
     }
     
+    # Legacy definitions for backward compatibility
+    TIER_1_MODELS = ENABLED_MODELS
+    TIER_2_MODELS = []  # DISABLED
+    
     def __init__(self, config_path=None, enable_risk_management: bool = True):
-        self.priority_order = [
-            "2024_MENTORSHIP",
-            "SILVER_BULLET",
-            "VENOM",
-            "UNICORN"
-        ]
+        # v3.0: Only enabled models in priority order
+        self.priority_order = self.ENABLED_MODELS.copy()
+        
+        # v3.0: Trade counting for hard limits
+        self._trades_today = 0
+        self._trades_this_session = 0
+        self._current_session = None
         
         # Track HTF bias from TIER 1 models
         self._htf_bias_confirmed = False
@@ -115,42 +116,71 @@ class ModelEnforcer:
             self.weight_optimizer = ModelWeightOptimizer(base_risk=0.01)
             self.risk_engine = RiskBudgetEngine(daily_risk_pool=0.025)
         
+        # v3.0: Only constraints for ENABLED models
         self.constraints = {
             "SILVER_BULLET": {
                 # ICT Silver Bullet: Time + Liquidity + Displacement + FVG entry
-                # Per silver_bullet.json: displacement_mandatory, entry_location: at_pd_array
                 "requires": ["killzone_active", "liquidity_taken", "structure_shift", "fvg_present", "displacement_confirmed", "pd_array_valid"],
-                "time_restricted": True
-            },
-            "UNICORN": {
-                # ICT Unicorn: Breaker + FVG overlap is the CORE requirement
-                # Per unicorn.json: "Unicorn is invalid without liquidity sweep"
-                # NOTE: fvg_overlap already implies correct location, pd_array_valid is redundant
-                # Loosened to capture 4 additional winning trades (was 1L/4W denied = too strict)
-                "requires": ["liquidity_taken", "structure_shift", "breaker_present", "fvg_overlap"],
-                "time_restricted": False
-            },
-            "VENOM": {
-                # ICT Venom 90m: Range sweep + Displacement + PD Array entry
-                # Per venom.json: "No trade without displacement", entry_zone_rule: only_PD_arrays
-                # confirmation_layer preferred: MSS, CISD (structure_shift)
-                "requires": ["range_defined", "range_swept", "reversal_confirmed", "displacement_confirmed", "pd_array_valid", "fvg_present", "structure_shift"],
                 "time_restricted": True
             },
             "2024_MENTORSHIP": {
                 # Per 2024_mentorship.json: Liquidity raid → MSS → PD Array entry
-                # This model already has pd_array_valid which is why it's profitable
                 "requires": ["killzone_active", "liquidity_taken", "structure_shift", "pd_array_valid"],
                 "time_restricted": True
             }
+            # UNICORN and VENOM REMOVED - no longer in constraints
         }
         
         # Load from config if provided
         if config_path and os.path.exists(config_path):
             with open(config_path, "r") as f:
                 config = json.load(f)
-                self.priority_order = config.get("priority_order", self.priority_order)
+                # Only allow enabled models even from config
+                loaded_order = config.get("priority_order", self.priority_order)
+                self.priority_order = [m for m in loaded_order if m in self.ENABLED_MODELS]
                 self.constraints = config.get("constraints", self.constraints)
+    
+    # ═══════════════════════════════════════════════════════════════════════════
+    # v3.0: HARD TRADE LIMITS
+    # ═══════════════════════════════════════════════════════════════════════════
+    
+    def can_take_trade(self, session: str = None) -> tuple:
+        """
+        Check if trade is allowed under hard limits.
+        
+        Returns:
+            (allowed: bool, reason: str)
+        """
+        if self._trades_today >= self.MAX_TRADES_PER_DAY:
+            return False, f"MAX_DAILY_REACHED: {self._trades_today}/{self.MAX_TRADES_PER_DAY} trades today"
+        
+        if session and session == self._current_session:
+            if self._trades_this_session >= self.MAX_TRADES_PER_SESSION:
+                return False, f"MAX_SESSION_REACHED: {self._trades_this_session}/{self.MAX_TRADES_PER_SESSION} trades this session"
+        
+        return True, "Trade allowed"
+    
+    def register_trade(self, session: str = None):
+        """Register that a trade was taken."""
+        self._trades_today += 1
+        
+        if session != self._current_session:
+            self._current_session = session
+            self._trades_this_session = 1
+        else:
+            self._trades_this_session += 1
+    
+    def reset_daily(self):
+        """Reset daily counters (call at start of new day)."""
+        self._trades_today = 0
+        self._trades_this_session = 0
+        self._current_session = None
+        self.reset_htf_bias()
+    
+    def reset_session(self):
+        """Reset session counter (call at start of new session)."""
+        self._trades_this_session = 0
+        self._current_session = None
 
     # ═══════════════════════════════════════════════════════════════════════════
     # HTF BIAS TRACKING (For TIER 2 gating)

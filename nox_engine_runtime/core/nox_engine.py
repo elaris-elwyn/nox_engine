@@ -33,7 +33,8 @@ class NOXEngine:
     
     def __init__(self, time_engine, liquidity_engine, structure_engine, 
                  pd_array_engine, model_enforcer, confidence_engine, logger,
-                 fsm_mode="combined", range_minutes=90):
+                 fsm_mode="combined", range_minutes=90,
+                 account_profile=None, risk_engine=None):
         self.time_engine = time_engine
         self.liquidity_engine = liquidity_engine
         self.structure_engine = structure_engine
@@ -42,6 +43,10 @@ class NOXEngine:
         self.confidence_engine = confidence_engine
         self.logger = logger
         self.fsm_mode = fsm_mode
+        
+        # v3.1: Account Profile System
+        self.account_profile = account_profile
+        self.risk_engine = risk_engine
         
         # FSM and Confidence Decay
         strict_fsm = (fsm_mode == "strict")
@@ -219,6 +224,22 @@ class NOXEngine:
                 else:
                     decision_reason = f"Waiting (base: {base_confidence['grade']})"
         
+        # ═══════════════════════════════════════════════════════════════════════════
+        # v3.1: RISK ENGINE GATE (Profile-Aware)
+        # ═══════════════════════════════════════════════════════════════════════════
+        risk_blocked = False
+        risk_reason = ""
+        
+        if decision == "TRADE_ALLOWED" and self.risk_engine is not None:
+            can_trade, reason = self.risk_engine.can_take_trade(
+                session=time_state.get("session", "")
+            )
+            if not can_trade:
+                decision = "RISK_BLOCKED"
+                decision_reason = f"Risk Engine: {reason}"
+                risk_blocked = True
+                risk_reason = reason
+        
         # Build final snapshot
         snapshot = {
             "timestamp": candle["timestamp"].isoformat(),
@@ -259,6 +280,11 @@ class NOXEngine:
                 "grade": decay_result["grade"],
                 "delay": decay_result["delay_candles"],
                 "reason": decay_result["reason"]
+            },
+            "risk": {
+                "blocked": risk_blocked,
+                "reason": risk_reason,
+                "profile": self.account_profile.profile_type.value if self.account_profile else None
             },
             "decision": decision,
             "decision_reason": decision_reason

@@ -142,8 +142,15 @@ def calculate_trade_metrics(trade: Any) -> TradeMetrics:
     
     points_potential = abs(tp_2r - entry_price)
     
-    # Calculate efficiency
-    capture_efficiency = (actual_r / max_r * 100) if max_r > 0 else 0
+    # Calculate efficiency - FIXED: only for wins, and use abs values
+    # Capture efficiency = how much of MFE was captured (0-100%)
+    if max_r > 0 and actual_r > 0:
+        capture_efficiency = (actual_r / max_r) * 100
+    elif max_r > 0 and actual_r <= 0:
+        capture_efficiency = 0  # Loss = 0% efficiency
+    else:
+        capture_efficiency = 0
+    
     risk_efficiency = actual_r if points_risked > 0 else 0
     r_per_candle = actual_r / candles_held if candles_held > 0 else 0
     
@@ -216,16 +223,24 @@ def calculate_points_metrics(trades: List[Any]) -> AggregateMetrics:
         metrics.max_r = max(metrics.max_r, tm.max_r)
         metrics.max_points_captured = max(metrics.max_points_captured, tm.points_captured)
         
-        # Excursions
-        mfe = tm.max_r
-        mae = -1 if tm.outcome == "LOSS" else 0
+        # Excursions - FIXED: use trade's actual MFE/MAE values
+        if hasattr(trade, 'mfe') and hasattr(trade, 'mae'):
+            mfe = trade.mfe if trade.mfe else tm.max_r
+            mae = trade.mae if trade.mae else (1.0 if tm.outcome == "LOSS" else 0)
+        else:
+            mfe = trade.get("mfe", tm.max_r) if isinstance(trade, dict) else tm.max_r
+            mae = trade.get("mae", 1.0 if tm.outcome == "LOSS" else 0) if isinstance(trade, dict) else (1.0 if tm.outcome == "LOSS" else 0)
         
         metrics.avg_mfe += mfe
         metrics.avg_mae += abs(mae)
         
-        # Efficiency
-        metrics.avg_capture_efficiency += tm.capture_efficiency
-        metrics.avg_r_per_candle += tm.r_per_candle
+        # Efficiency - only count wins for average capture efficiency
+        if tm.outcome == "WIN" and tm.capture_efficiency > 0:
+            metrics.avg_capture_efficiency += tm.capture_efficiency
+        
+        # R per candle - only positive for wins
+        if tm.outcome == "WIN" and tm.r_per_candle > 0:
+            metrics.avg_r_per_candle += tm.r_per_candle
         metrics.avg_candles_held += tm.candles_held
         
         # Outcome tracking
@@ -256,8 +271,14 @@ def calculate_points_metrics(trades: List[Any]) -> AggregateMetrics:
         metrics.avg_r = metrics.total_r / metrics.valid_trades
         metrics.avg_mfe = metrics.avg_mfe / metrics.valid_trades
         metrics.avg_mae = metrics.avg_mae / metrics.valid_trades
-        metrics.avg_capture_efficiency = metrics.avg_capture_efficiency / metrics.valid_trades
-        metrics.avg_r_per_candle = metrics.avg_r_per_candle / metrics.valid_trades
+        
+        # Capture efficiency averaged over wins only
+        if metrics.wins > 0:
+            metrics.avg_capture_efficiency = metrics.avg_capture_efficiency / metrics.wins
+            metrics.avg_r_per_candle = metrics.avg_r_per_candle / metrics.wins
+        else:
+            metrics.avg_capture_efficiency = 0
+            metrics.avg_r_per_candle = 0
         metrics.avg_candles_held = metrics.avg_candles_held / metrics.valid_trades
         
         # Win rate and expectancy
@@ -437,7 +458,9 @@ def print_metrics_report(metrics: AggregateMetrics):
     
     if metrics.by_model:
         print(f"\n  🎯 BY MODEL:")
-        for model, data in sorted(metrics.by_model.items()):
+        # Filter out None keys and sort by model name
+        valid_models = {k: v for k, v in metrics.by_model.items() if k is not None}
+        for model, data in sorted(valid_models.items()):
             print(f"     {model}: {data['win_rate']:.1f}% WR | {data['avg_r']:.2f} Avg R | {data['total_points']:.2f} pts")
     
     # Position Sizing Calculator

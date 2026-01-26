@@ -952,11 +952,18 @@ class OutcomeEvaluator:
                 continue
             
             # Simulate trade as if it was taken
+            # For denied trades, model_selected is often None
+            # Default to 2024_MENTORSHIP for simulation (primary model)
+            model_info = decision.get("model", {})
+            model_name = model_info.get("model_selected") if isinstance(model_info, dict) else None
+            if not model_name:
+                model_name = "2024_MENTORSHIP"  # Default to primary model
+            
             trade_event = {
                 "candle_index": decision.get("candle_index", 0),
                 "entry_price": decision.get("price", {}).get("close", 0),
                 "direction": decision.get("structure", {}).get("bias", "bullish"),
-                "model": decision.get("model", {}).get("model_selected", "DENIED"),
+                "model": model_name,
                 "timestamp": decision.get("timestamp", ""),
                 "denial_reason": decision.get("decision_reason", "")
             }

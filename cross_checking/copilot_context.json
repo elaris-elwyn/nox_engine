@@ -153,5 +153,53 @@
     "do_not_create_entries_without_all_layers": true,
     "favor_skipping_over_forcing_trades": true,
     "clarity_over_complexity": true
-  }
+  },
+
+  "account_profiles": {
+    "FUNDED": {
+      "purpose": "Prop firm account - survival mode",
+      "priority": "capital_preservation",
+      "max_trades_per_day": 2,
+      "max_trades_per_session": 1,
+      "risk_per_trade_pct": "<=0.25",
+      "no_scaling": true,
+      "no_revenge": true,
+      "no_martingale": true,
+      "lock_after_daily_dd": true,
+      "lock_after_total_dd": true,
+      "max_consecutive_losses": 2
+    },
+    "PERSONAL": {
+      "purpose": "Own account - growth mode",
+      "priority": "growth_with_discipline",
+      "max_trades_per_day": 3,
+      "max_trades_per_session": 2,
+      "risk_per_trade_pct": "<=0.5",
+      "scaling_allowed": true,
+      "scale_only_after_r": 1.5,
+      "reentry_allowed": true,
+      "max_consecutive_losses": 3,
+      "lock_after_total_dd": true
+    }
+  },
+
+  "never_do": [
+    "increase risk after losses",
+    "override drawdown locks",
+    "force trades to improve winrate",
+    "add to losing positions",
+    "revenge trade after loss",
+    "ignore consecutive loss limits",
+    "bypass profile restrictions",
+    "scale without profit cushion"
+  ],
+
+  "always_do": [
+    "respect hard trade limits",
+    "enforce BE at 1R",
+    "lock after DD limits hit",
+    "reset daily counters each day",
+    "track consecutive losses",
+    "separate funded vs personal behavior"
+  ]
 }

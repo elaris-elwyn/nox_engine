@@ -3,12 +3,109 @@
 **Neural Observation & Execution**
 
 > *"Time reveals. Liquidity confirms. Execution follows."*
+> 
+> *"One clean trade a day is enough. Everything else is noise."*
 
 A deterministic market observation system built around ICT (Inner Circle Trader) principles. NOX ENGINE is a time-aware trading framework where temporal precision outweighs indicators, prioritizing killzones, session behavior, and higher-timeframe macro narrative.
 
 ---
 
 ## 📋 Changelog
+
+### v3.1.0 (January 27, 2026) - Account Profile System & Consolidation
+
+**🎛️ Account Profile System**
+
+Two professional account modes with complete risk management:
+
+| Profile | Risk/Trade | Max Trades/Day | Scaling | DD Lock |
+|---------|------------|----------------|---------|---------|
+| **FUNDED** | 0.25% | 2 | ❌ | Daily + Total |
+| **PERSONAL** | 0.5% | 3 | ✅ | Total only |
+
+**📁 File Consolidation**
+
+All modules now in `nox_engine_runtime/core/`:
+- `account_profile.py` - Profile definitions & CLI
+- `risk_engine.py` - Profile-aware risk management
+- `exit_manager.py` - Model-specific exit logic
+- `htf_trailing.py` - HTF trailing (2024_MENTORSHIP only)
+- `model_weight_optimizer.py` - Capital allocation
+- `prop_firm_risk.py` - Prop-firm constraints
+
+**🔧 Bug Fixes**
+- Fixed negative efficiency calculation
+- Fixed denial accuracy model tracking (was showing UNKNOWN)
+- Fixed MFE/MAE ratio calculation
+- Removed sys.path hack, clean imports
+
+---
+
+### v3.0.0 (January 26, 2026) - Final Architectural Fix
+
+**🔒 LOCKED MODEL SET**
+
+Complete architectural overhaul to eliminate statistical noise and edge dilution.
+
+#### Models Locked
+
+| Status | Model | Exit Style |
+|--------|-------|------------|
+| ✅ **ENABLED** | 2024_MENTORSHIP | Runner (HTF trailing) |
+| ✅ **ENABLED** | SILVER_BULLET | Fixed TP (no trailing) |
+| ❌ REMOVED | UNICORN | Statistical noise |
+| ❌ REMOVED | VENOM | Edge dilution |
+| ❌ CONTEXT ONLY | MMXM | Never executes |
+
+#### Hard Trade Limits (Non-Negotiable)
+
+```
+MAX_TRADES_PER_SESSION = 1
+MAX_TRADES_PER_DAY = 2
+```
+
+#### Dynamic RR Filter
+
+| Model | Min RR | Rationale |
+|-------|--------|-----------|
+| 2024_MENTORSHIP | **2.0** | Expects runners, needs room |
+| SILVER_BULLET | **1.8** | Precision scalp, fixed TP |
+
+#### Model-Specific Exit Logic
+
+**2024_MENTORSHIP (Trend Execution):**
+- BE at +1R (risk-free)
+- NO trailing until +2R
+- HTF trailing only (15m swing / session levels)
+- Optional 25% partial at +3R
+
+**SILVER_BULLET (Intraday Precision):**
+- Partial (50%) at +1.5R + move to BE
+- Hard TP at 2.5R
+- **NO trailing** - fixed target only
+- **NO runners** - take the money
+
+#### New Modules
+
+| Module | Purpose |
+|--------|---------|
+| `core/exit_manager.py` | Model-specific exit logic |
+| `core/htf_trailing.py` | HTF-only trailing (2024_MENTORSHIP) |
+
+#### Expected Post-Fix Metrics
+
+| Metric | Before | After |
+|--------|--------|-------|
+| Win Rate | 55% | 38-45% |
+| Avg R | 0.22 | 1.1-1.8 |
+| Profit Factor | 1.48 | 2.5-3.5 |
+| Trades / Day | High | 0-2 |
+| Denial Accuracy | 53% | 65-72% |
+| Quality Score | 50 | 85-95 |
+
+**This is exactly what prop firms want.**
+
+---
 
 ### v2.3.0 (January 26, 2026) - Institutional Portfolio Management
 
@@ -20,9 +117,9 @@ Complete overhaul of risk allocation and trade management for prop-firm complian
 
 | Module | Location | Purpose |
 |--------|----------|---------|
-| **Model Weight Optimizer** | `engine/model_weight_optimizer.py` | Mathematical capital allocation based on expectancy |
-| **Prop-Firm Risk Manager** | `engine/prop_firm_risk.py` | Evaluation/Funded mode risk constraints |
-| **HTF Trailing Manager** | `engine/htf_trailing.py` | 3-stage HTF-aware trailing stops |
+| **Model Weight Optimizer** | `core/model_weight_optimizer.py` | Mathematical capital allocation based on expectancy |
+| **Prop-Firm Risk Manager** | `core/prop_firm_risk.py` | Evaluation/Funded mode risk constraints |
+| **HTF Trailing Manager** | `core/htf_trailing.py` | 3-stage HTF-aware trailing stops |
 
 #### Model Weight Optimizer
 
