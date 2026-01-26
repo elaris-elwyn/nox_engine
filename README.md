@@ -13,6 +13,7 @@ A deterministic market observation system built around ICT (Inner Circle Trader)
 - [Quick Start](#-quick-start)
 - [Installation](#-installation)
 - [Configuration](#-configuration)
+- [Data Providers](#-data-providers)
 - [How It Works](#-how-it-works)
 - [Core Components](#-core-components)
 - [Post-Replay Analysis](#-post-replay-analysis)
@@ -98,9 +99,15 @@ Edit the configuration section in `nox_engine_runtime/main.py`:
 # FSM Mode: "strict" | "combined" | "legacy"
 FSM_MODE = "legacy"
 
-# Data Configuration
-SYMBOL = "^NDX"        # ^NDX = Nasdaq, ^GSPC = S&P500, EURUSD=X, etc.
-INTERVAL = "15m"       # 1m, 5m, 15m, 30m, 1h, 1d
+# Data Provider Configuration
+# Options: "polygon", "databento", "ibkr", "csv", "yahoo"
+DATA_PROVIDER = "yahoo"  # Change to "polygon" for CME futures
+
+# Symbol Configuration
+# Yahoo: ^NDX, ^GSPC, BTC-USD (indices only, no futures)
+# Polygon/Databento/IBKR: NQ, ES, CL, GC, YM (actual CME futures)
+SYMBOL = "^NDX"
+INTERVAL = "1m"       # 1m, 5m, 15m, 30m, 1h, 1d
 
 # Date Range
 START_DATE = "2025-12-10"   # Format: "YYYY-MM-DD"
@@ -115,11 +122,100 @@ REPLAY_SPEED = 0.02    # Seconds between candles (0 = instant)
 | Parameter | Description | Example Values |
 |-----------|-------------|----------------|
 | `FSM_MODE` | State machine control mode | `strict`, `combined`, `legacy` |
-| `SYMBOL` | Market ticker symbol | `^NDX`, `^GSPC`, `EURUSD=X`, `BTC-USD` |
+| `DATA_PROVIDER` | Market data source | `polygon`, `databento`, `ibkr`, `csv`, `yahoo` |
+| `SYMBOL` | Market ticker symbol | `NQ`, `ES`, `^NDX`, `^GSPC`, `BTC-USD` |
 | `INTERVAL` | Candle timeframe | `1m`, `5m`, `15m`, `30m`, `1h`, `1d` |
 | `START_DATE` | Replay start date | `2025-12-10` |
 | `END_DATE` | Replay end date | `2026-01-10` |
 | `REPLAY_SPEED` | Delay between candles | `0` (instant), `0.02` (20ms) |
+
+---
+
+## 📡 Data Providers
+
+NOX ENGINE supports multiple data providers for CME futures and index data:
+
+### Provider Comparison
+
+| Provider | CME Futures | Free Tier | API Key | Best For |
+|----------|-------------|-----------|---------|----------|
+| **Polygon.io** | ✅ NQ, ES, CL, GC | ✅ (rate limited) | Required | Production trading |
+| **Databento** | ✅ Official CME | ❌ Pay-per-use | Required | Institutional quality |
+| **IBKR** | ✅ Full access | With account | Account | Existing IBKR users |
+| **CSV** | ✅ Any data | ✅ | None | Backtesting |
+| **Yahoo** | ❌ Indices only | ✅ | None | Quick testing |
+
+### Setup Instructions
+
+#### Option 1: Polygon.io (Recommended for CME Futures)
+
+```bash
+# Install
+pip install polygon-api-client
+
+# Set API key
+export NOX_DATA_PROVIDER=polygon
+export NOX_API_KEY=your_polygon_api_key
+
+# Or in main.py
+DATA_PROVIDER = "polygon"
+SYMBOL = "NQ"  # Nasdaq futures (not ^NDX index)
+```
+
+Get your free API key at [polygon.io](https://polygon.io/)
+
+#### Option 2: Databento (Professional CME Data)
+
+```bash
+# Install
+pip install databento
+
+# Set API key
+export NOX_DATA_PROVIDER=databento
+export NOX_API_KEY=your_databento_key
+```
+
+Get API key at [databento.com](https://databento.com/)
+
+#### Option 3: Interactive Brokers
+
+```bash
+# Install
+pip install ib_insync
+
+# Requires TWS or IB Gateway running
+DATA_PROVIDER = "ibkr"
+SYMBOL = "NQ"
+```
+
+#### Option 4: Local CSV Files
+
+```bash
+# Place data files in ./data directory
+# Format: data/NQ_1m.csv
+
+DATA_PROVIDER = "csv"
+SYMBOL = "NQ"
+```
+
+CSV format:
+```csv
+timestamp,open,high,low,close,volume
+2026-01-01 09:30:00,21000.50,21010.25,20995.00,21005.75,1234
+```
+
+#### Option 5: Yahoo Finance (Default/Fallback)
+
+```bash
+# No setup required - works out of the box
+DATA_PROVIDER = "yahoo"
+SYMBOL = "^NDX"  # Indices only, no futures
+```
+
+⚠️ **Yahoo Limitations:**
+- No CME futures (only indices like ^NDX, ^GSPC)
+- 1-minute data limited to 7 days per request (auto-chunked)
+- Can be unreliable for historical data
 
 ---
 
@@ -196,7 +292,8 @@ NOX ENGINE processes market data through a **7-layer hierarchical gate system**:
 
 | Module | File | Function |
 |--------|------|----------|
-| 📡 **Fetch Historical** | `data_feed/fetch_historical.py` | Downloads OHLC data via yfinance |
+| 📡 **Fetch Historical** | `data_feed/fetch_historical.py` | Multi-provider data fetching |
+| 🔌 **Providers** | `data_feed/providers.py` | Polygon, Databento, IBKR, CSV, Yahoo |
 | ▶️ **Replay Engine** | `data_feed/replay_engine.py` | Simulates candle-by-candle replay |
 | 📺 **Live Feed** | `data_feed/live_feed.py` | Real-time data connection |
 
@@ -238,29 +335,37 @@ Model-wise Win Rate, R-multiples, Denial Accuracy
 ```bash
 cd nox_engine_runtime
 
-# Basic analysis
+# Basic analysis (opens interactive menu after report)
 python run_analysis.py --log ../nox_log.json
 
-# Export results to JSON
+# Skip interactive menu (just show report)
+python run_analysis.py --log ../nox_log.json --no-menu
+
+# Export results to JSON directly (non-interactive)
 python run_analysis.py --log ../nox_log.json --export
 
 # Custom minimum RR (default: 2.0)
 python run_analysis.py --log ../nox_log.json --min-rr 2.5
+```
 
-# Print detailed points/pips metrics
-python run_analysis.py --log ../nox_log.json --metrics
+### Interactive Menu
 
-# Export to Excel (multi-sheet workbook)
-python run_analysis.py --log ../nox_log.json --excel
+After running analysis, an interactive menu appears:
 
-# Generate TradingView-style charts
-python run_analysis.py --log ../nox_log.json --charts
-
-# Generate 3D trade evolution visualization
-python run_analysis.py --log ../nox_log.json --3d
-
-# Generate ALL visual outputs
-python run_analysis.py --log ../nox_log.json --all-visuals
+```
+==================================================
+  📊 POST-ANALYSIS OPTIONS
+==================================================
+  1. Show Points/Pips Metrics
+  2. Export to Excel
+  3. Generate Charts (TradingView-style)
+  4. Generate 3D Visualizations
+  5. Generate Drawdown Charts
+  6. Export to JSON
+  7. Run All Exports & Visuals
+  8. Re-show Analysis Report
+  0. Exit
+==================================================
 ```
 
 ### Visualization Dependencies
@@ -271,12 +376,14 @@ pip install matplotlib mplfinance openpyxl numpy
 
 ### Visualization Outputs
 
-| Command | Output | Description |
-|---------|--------|-------------|
-| `--excel` | `nox_analysis.xlsx` | Multi-sheet workbook with trades, model stats, denial analysis |
-| `--charts` | `charts/*.png` | TradingView-style candlestick charts with entry/SL/TP markers |
-| `--3d` | `charts/3d_*.png` | 3D R-progression and model comparison visualizations |
-| `--metrics` | Terminal | Detailed points risked/captured, MFE/MAE analysis |
+| Menu Option | Output | Description |
+|-------------|--------|-------------|
+| 1. Points/Pips | Terminal | Detailed points risked/captured, MFE/MAE analysis |
+| 2. Excel | `nox_analysis.xlsx` | Multi-sheet workbook with trades, model stats, denial analysis |
+| 3. Charts | `charts/*.png` | TradingView-style candlestick charts with entry/SL/TP markers |
+| 4. 3D | `charts/3d_*.png` | 3D R-progression and model comparison visualizations |
+| 5. Equity Curves | `charts/equity_curve.png` | Equity curve analysis (points + R-multiple with HWM) |
+| 5. Equity Curves | `charts/model_equity_comparison.png` | Per-model equity curve comparison |
 
 ### Excel Export Contents
 
@@ -292,6 +399,15 @@ pip install matplotlib mplfinance openpyxl numpy
 2. **Model Comparison** - Compares R accumulation speed by model
 3. **Trade Surface** - Surface plot showing price vs time vs R
 
+### Equity Curve Features
+
+1. **Points Equity Curve** - Running total of points captured with win/loss markers
+2. **R-Multiple Equity Curve** - Running R balance with win/loss markers
+3. **Points Equity with High Water Mark** - Shows peak equity line
+4. **R-Multiple Equity with High Water Mark** - Shows peak R line
+5. **Max Drawdown Annotations** - Highlights worst drawdown points on equity
+6. **Model Equity Comparison** - Side-by-side model performance curves
+
 ### ICT-Consistent Stop Loss Logic
 
 | Direction | Stop Loss Location |
@@ -299,15 +415,68 @@ pip install matplotlib mplfinance openpyxl numpy
 | **Bullish** | Nearest sell-side liquidity below entry (swing low, EQL, session low) |
 | **Bearish** | Nearest buy-side liquidity above entry (swing high, EQH, session high) |
 
-### Trailing Take Profit Logic
+### v2.0 Dynamic RR Architecture (NO MORE FALSE INVALIDS)
 
-| Stage | Action |
-|-------|--------|
-| **At 1R** | Move SL to breakeven |
-| **At 2R** | Trail SL to last protected swing |
-| **Continue** | Until SL hit or session ends |
+The outcome evaluator now uses a **2-phase system** that eliminates false INVALID rejections:
 
-❌ **If projected RR < 1:2 → trade is INVALID for evaluation**
+#### ❌ OLD (Broken):
+```
+RR validation at ENTRY → rejected 60%+ as INVALID
+Lost big runners that started as <2R projections
+```
+
+#### ✅ NEW (2-Phase Logic):
+
+**PHASE 1 - Entry Permission (NO RR CHECK):**
+```python
+def entry_permission(signal):
+    return all([
+        signal.time_ok,
+        signal.liquidity_ok,
+        signal.structure_ok,
+        signal.pd_array_ok,
+    ])
+# If all pass → ENTER (no RR filter)
+```
+
+**PHASE 2 - RR Promotion (State Machine):**
+```
+OPEN → BREAKEVEN (1R) → TRAILING (2R) → RUNNER (3R) → EXITED
+```
+
+| State | Trigger | Action |
+|-------|---------|--------|
+| OPEN → BREAKEVEN | MFE ≥ 1R | Move SL to breakeven |
+| BREAKEVEN → TRAILING | MFE ≥ 2R | Enable swing-based trailing |
+| TRAILING → RUNNER | MFE ≥ 3R | Unlock session targets |
+
+> **RR is EARNED through price action, not predicted at entry.**
+
+### Model-Specific Scoring System
+
+Each model has weighted scoring (0-100) instead of binary ALLOW/INVALID:
+
+#### 2024_MENTORSHIP (High Precision)
+| Component | Weight |
+|-----------|--------|
+| Time | 15% |
+| Liquidity | 30% |
+| Structure | 30% |
+| Location | 25% |
+
+Entry: **≥75 → Full Size** | **≥65 → Half Size** | **≥55 → Watchlist**
+
+#### SILVER_BULLET (Momentum Dependent)
+| Component | Weight |
+|-----------|--------|
+| Time | 35% |
+| Liquidity | 20% |
+| Structure | 25% |
+| Location | 20% |
+
+Entry: **≥80 → Full Size** | **≥70 → Scalp** | **≥60 → Watchlist**
+
+> Momentum penalty: If displacement strength < threshold → score -20
 
 ### Output Metrics
 
@@ -347,37 +516,31 @@ Denial Accuracy = Losing Skipped Trades / Total Skipped Trades
 | > 65% | 👍 Good |
 | < 55% | ❌ Too aggressive |
 
-### Sample Output
+### Sample Output (v2.0)
 
 ```
 ================================================================================
   📊 MODEL PERFORMANCE REPORT (ICT-CONSISTENT EVALUATION)
 ================================================================================
-  Trades: 177 (W: 23 | L: 44 | Invalid: 110)
-  Win Rate: 34.33%
-  Avg R: 2.09
-  Expectancy: 2.09 R/trade
-  Profit Factor: 4.19
-  Fat Tails (3R+ wins): 69.6%
+  Trades: 53 (W: 29 | L: 24 | Invalid: 0)  ← No false rejects!
+  Win Rate: 54.72%
+  Avg R: 1.19
+  Expectancy: 1.19 R/trade
+  Profit Factor: 3.62
+  
+  R Distribution:
+     1-2R   44.8%
+     2-3R   31.0%
+     3-5R   13.8%
+     5R+    10.3%  ← Fat tails preserved!
   
   Overall Grade: 🏆 INSTITUTIONAL GRADE
 ================================================================================
-
-======================================================================
-  📐 POINTS & METRICS ANALYSIS
-======================================================================
-  Total Points Risked: 142.50
-  Total Points Captured: 298.75
-  Avg MFE: 3.45R
-  Avg MAE: 0.32R
-  Capture Efficiency: 76.2%
-  Avg R per Candle: 0.089
-======================================================================
 ```
 
 ### Reality Check
 
-> ❗ A system with **35-45% win rate** and **Avg R = 2.5-3.5** with high denial accuracy is FAR superior to a 65% win-rate scalper. **ICT systems live here.**
+> ❗ A system with **50-55% win rate** and **Avg R = 1.2-3.5** with high denial accuracy and **fat tails (big runners preserved)** is institutional grade. The v2.0 architecture ensures we never reject trades that could become 5R+ winners.
 
 ---
 
@@ -506,6 +669,7 @@ Hit Rate: 2.67%
 ```
 nox_engine/
 ├── README.md                    # This file
+├── STRATEGY.md                  # Complete trading strategy documentation
 ├── nox_log.json                 # Global log output
 │
 ├── nox_engine_runtime/          # 🔥 Main executable code
@@ -535,15 +699,25 @@ nox_engine/
 │   │   ├── model_performance.py # Per-model win rate, R-multiples
 │   │   └── denial_accuracy.py   # Elite metric: denial accuracy
 │   │
+│   ├── replay/                  # 🔄 Trade simulation module
+│   │   ├── __init__.py
+│   │   ├── trade_simulator.py   # ReplayTrade class, TradeState enum
+│   │   ├── trailing_logic.py    # ICT-style trailing, exit detection
+│   │   ├── replay_runner.py     # Walk-forward simulation engine
+│   │   └── liquidity_helpers.py # Swing/liquidity detection
+│   │
 │   ├── visuals/                 # 📈 Visualization & Export
 │   │   ├── __init__.py
 │   │   ├── replay_chart.py      # TradingView-style candlestick charts
 │   │   ├── excel_exporter.py    # Excel workbook export
 │   │   ├── trade_3d.py          # 3D R-progression visualization
+│   │   ├── drawdown_chart.py    # Equity curves with HWM
 │   │   └── metrics.py           # Points/pips calculation
 │   │
-│   └── data_feed/               # Data sources
-│       ├── fetch_historical.py  # Yahoo Finance fetcher
+│   └── data_feed/               # 📡 Data sources
+│       ├── __init__.py
+│       ├── fetch_historical.py  # Multi-provider data fetching
+│       ├── providers.py         # Polygon, Databento, IBKR, CSV, Yahoo
 │       ├── replay_engine.py     # Historical replay
 │       └── live_feed.py         # Real-time feed
 │
@@ -591,15 +765,33 @@ These rules are HARDCODED into NOX ENGINE:
 
 ## 🌍 Supported Markets
 
+### CME Futures (via Polygon, Databento, IBKR)
+
 | Symbol | Market |
 |--------|--------|
-| `^NDX` | Nasdaq 100 |
-| `^GSPC` | S&P 500 |
+| `NQ` | Nasdaq E-mini Futures |
+| `ES` | S&P 500 E-mini Futures |
+| `YM` | Dow E-mini Futures |
+| `RTY` | Russell 2000 E-mini Futures |
+| `CL` | Crude Oil Futures |
+| `GC` | Gold Futures |
+
+### Indices (via Yahoo Finance)
+
+| Symbol | Market |
+|--------|--------|
+| `^NDX` | Nasdaq 100 Index |
+| `^GSPC` | S&P 500 Index |
+
+### Forex & Crypto (via Yahoo Finance)
+
+| Symbol | Market |
+|--------|--------|
 | `EURUSD=X` | EUR/USD |
 | `GBPUSD=X` | GBP/USD |
 | `BTC-USD` | Bitcoin |
 
-*Any ticker supported by Yahoo Finance can be used*
+*Any ticker supported by your data provider can be used*
 
 ---
 

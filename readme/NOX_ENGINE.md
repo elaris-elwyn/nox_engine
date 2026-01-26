@@ -56,9 +56,31 @@ NOX ENGINE is a time-aware trading system built around ICT principles where temp
 
 ## Supported Markets
 
-- `NAS` — Nasdaq
+**CME Futures (via Polygon, Databento, IBKR):**
+- `NQ` — Nasdaq E-mini Futures
+- `ES` — S&P 500 E-mini Futures
+- `YM` — Dow E-mini Futures
+- `CL` — Crude Oil Futures
+- `GC` — Gold Futures
+
+**Indices (via Yahoo Finance):**
+- `^NDX` — Nasdaq 100 Index
+- `^GSPC` — S&P 500 Index
+
+**Forex:**
 - `EURUSD`
 - `GBPUSD`
+
+---
+
+## Data Providers
+
+| Provider | CME Futures | Setup |
+|----------|-------------|-------|
+| **Polygon.io** | ✅ | `pip install polygon-api-client` |
+| **Databento** | ✅ | `pip install databento` |
+| **IBKR** | ✅ | `pip install ib_insync` |
+| **Yahoo** | ❌ Indices only | Built-in |
 
 ---
 

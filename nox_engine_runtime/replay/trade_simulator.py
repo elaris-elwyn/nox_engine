@@ -1,16 +1,26 @@
 """
-Trade Simulator - Post-Entry Trade Object
+Trade Simulator v2 - Post-Entry Trade Object
 
 This is the core trade record for replay simulation.
 Tracks all metrics needed for performance analysis.
+
+v2 Changes:
+    - Added trail_state for granular trailing tracking
+    - Added size (position size from risk calculation)
+    - Added trailing_mode (normal/tight/aggressive)
+    - Integration with TrailState from trailing_logic
 
 ⚠️ IMPORTANT: This is NOT part of NOX logic
               This is simulation only
 """
 
 from dataclasses import dataclass, field
-from typing import Optional, Dict, Any
+from typing import Optional, Dict, Any, TYPE_CHECKING
 from enum import Enum
+
+# Avoid circular import
+if TYPE_CHECKING:
+    from .trailing_logic import TrailState
 
 
 class TradeState(Enum):
@@ -20,6 +30,13 @@ class TradeState(Enum):
     TRAILING = 2    # Active trailing (at 2R)
     RUNNER = 3      # Session targets unlocked (at 3R)
     EXITED = 4      # Trade closed
+
+
+class TrailingMode(Enum):
+    """Trailing aggressiveness controlled by FSM state."""
+    NORMAL = "normal"       # Standard trailing (good FSM)
+    TIGHT = "tight"         # Tighter trailing (moderate FSM)
+    AGGRESSIVE = "aggressive"  # Very tight (poor FSM)
 
 
 @dataclass
@@ -33,6 +50,7 @@ class ReplayTrade:
     - MFE/MAE excursions
     - R-multiples
     - State machine progression
+    - Position size and trailing mode (v2)
     
     Usage:
         trade = ReplayTrade(decision, entry_price, sl, "bullish")
@@ -70,6 +88,16 @@ class ReplayTrade:
     # State Machine
     state: TradeState = TradeState.OPEN
     trailing_moves: int = 0
+    
+    # v2 Fields - Position Sizing & Trailing Mode
+    size: float = 1.0                              # Position size (contracts)
+    trailing_mode: TrailingMode = TrailingMode.NORMAL  # FSM-controlled trailing
+    trail_state_name: str = "INITIAL"              # Current TrailState (string to avoid import)
+    
+    # v2 Fields - FSM Context
+    fsm_state: str = "unknown"                     # FSM state at entry
+    fsm_multiplier: float = 1.0                    # FSM risk multiplier
+    model_weight: float = 1.0                      # Model expectancy weight
     
     def __post_init__(self):
         """Store initial SL for risk calculation"""
@@ -178,7 +206,14 @@ class ReplayTrade:
             "Candles": self.candles,
             "State": self.state.name,
             "Trail Moves": self.trailing_moves,
-            "Exit Reason": self.exit_reason
+            "Exit Reason": self.exit_reason,
+            # v2 Fields
+            "Size": round(self.size, 2),
+            "Trail Mode": self.trailing_mode.value,
+            "Trail State": self.trail_state_name,
+            "FSM State": self.fsm_state,
+            "FSM Mult": round(self.fsm_multiplier, 2),
+            "Model Weight": round(self.model_weight, 2),
         }
     
     def __repr__(self):
@@ -207,3 +242,47 @@ def create_trade_from_decision(decision: Dict[str, Any], entry_price: float, sl:
         entry=entry_price,
         sl=sl
     )
+
+
+def create_trade_v2(
+    decision: Dict[str, Any],
+    entry_price: float,
+    sl: float,
+    size: float = 1.0,
+    fsm_state: str = "unknown",
+    fsm_multiplier: float = 1.0,
+    model_weight: float = 1.0,
+    trailing_mode: TrailingMode = TrailingMode.NORMAL,
+) -> ReplayTrade:
+    """
+    Factory function v2 with full prop-firm context.
+    
+    Args:
+        decision: Decision dict from nox_log.json
+        entry_price: Entry price
+        sl: Initial stop loss
+        size: Position size in contracts
+        fsm_state: FSM state at entry
+        fsm_multiplier: FSM risk multiplier (0.25-1.0)
+        model_weight: Model expectancy weight (0.0-1.0)
+        trailing_mode: Initial trailing mode
+    
+    Returns:
+        ReplayTrade instance with v2 fields populated
+    """
+    trade = ReplayTrade(
+        timestamp=decision.get("timestamp", ""),
+        model=decision.get("model", {}).get("model_selected", "unknown"),
+        direction=decision.get("structure", {}).get("bias", "bullish"),
+        entry=entry_price,
+        sl=sl,
+    )
+    
+    # Set v2 fields
+    trade.size = size
+    trade.fsm_state = fsm_state
+    trade.fsm_multiplier = fsm_multiplier
+    trade.model_weight = model_weight
+    trade.trailing_mode = trailing_mode
+    
+    return trade

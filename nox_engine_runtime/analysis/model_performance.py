@@ -399,3 +399,464 @@ def analyze_and_print(trade_results: List[Any]) -> ModelPerformanceAnalyzer:
     analyzer.analyze(trade_results)
     analyzer.print_report()
     return analyzer
+
+
+# =============================================================================
+# MODEL EXPECTANCY & DYNAMIC WEIGHTING
+# =============================================================================
+
+def calculate_model_expectancy(
+    win_rate: float,
+    avg_win_r: float,
+    avg_loss_r: float = 1.0,
+) -> float:
+    """
+    Calculate expectancy using the standard formula.
+    
+    Formula:
+        E = (Pw × AvgRw) - (Pl × AvgRl)
+    
+    Where:
+        Pw = Win probability (0-1)
+        Pl = Loss probability (1 - Pw)
+        AvgRw = Average R on wins
+        AvgRl = Average R on losses (absolute value)
+    
+    Args:
+        win_rate: Win rate as decimal (0.40 = 40%)
+        avg_win_r: Average R-multiple on winning trades
+        avg_loss_r: Average R-multiple on losing trades (positive)
+    
+    Returns:
+        Expected R per trade
+    
+    Example:
+        # 40% WR, 2.5R avg win, 1R avg loss
+        E = calculate_model_expectancy(0.40, 2.5, 1.0)
+        # E = (0.40 * 2.5) - (0.60 * 1.0) = 1.0 - 0.6 = 0.4R per trade
+    """
+    loss_rate = 1.0 - win_rate
+    return (win_rate * avg_win_r) - (loss_rate * avg_loss_r)
+
+
+def calculate_model_weights(model_stats: Dict[str, ModelStats], min_trades: int = 10) -> Dict[str, float]:
+    """
+    Calculate dynamic model weights based on expectancy.
+    
+    Philosophy:
+        - Models with higher expectancy get more allocation
+        - Models with insufficient data get neutral weight (1.0)
+        - Negative expectancy models get minimum weight (0.25)
+    
+    Formula:
+        weight = model_expectancy / sum(all_positive_expectancies)
+        
+    Normalized so that:
+        - Best model gets weight up to 1.5
+        - Average model gets weight ~1.0
+        - Worst positive model gets weight ~0.5
+        - Negative expectancy gets fixed 0.25
+    
+    Args:
+        model_stats: Dict of model name → ModelStats
+        min_trades: Minimum trades required for weighting
+    
+    Returns:
+        Dict of model name → weight (0.25-1.5)
+    """
+    weights = {}
+    expectancies = {}
+    
+    # Extract expectancies for models with sufficient data
+    for model, stats in model_stats.items():
+        if model == "OVERALL":
+            continue
+        
+        if stats.trades >= min_trades:
+            expectancies[model] = stats.expectancy
+        else:
+            # Insufficient data - neutral weight
+            weights[model] = 1.0
+    
+    # Handle no data case
+    if not expectancies:
+        return weights
+    
+    # Separate positive and negative expectancy models
+    positive_exp = {m: e for m, e in expectancies.items() if e > 0}
+    negative_exp = {m: e for m, e in expectancies.items() if e <= 0}
+    
+    # Negative expectancy models get minimum weight
+    for model in negative_exp:
+        weights[model] = 0.25
+    
+    # Normalize positive expectancy models
+    if positive_exp:
+        total_exp = sum(positive_exp.values())
+        avg_exp = total_exp / len(positive_exp)
+        
+        for model, exp in positive_exp.items():
+            # Scale so average model = 1.0, best = up to 1.5, worst positive = 0.5
+            if avg_exp > 0:
+                raw_weight = exp / avg_exp
+                # Clamp to [0.5, 1.5]
+                weights[model] = max(0.5, min(1.5, raw_weight))
+            else:
+                weights[model] = 1.0
+    
+    return weights
+
+
+class ModelWeightManager:
+    """
+    Manages dynamic model weights for position sizing.
+    
+    Usage:
+        manager = ModelWeightManager()
+        manager.update(analyzer.model_stats)
+        
+        weight = manager.get_weight("silver_bullet")
+        adjusted_size = base_size * weight
+    """
+    
+    def __init__(self, min_trades: int = 10, recalc_interval: int = 20):
+        self.min_trades = min_trades
+        self.recalc_interval = recalc_interval
+        self.weights: Dict[str, float] = {}
+        self.trade_count = 0
+    
+    def update(self, model_stats: Dict[str, ModelStats]):
+        """
+        Update weights from model statistics.
+        
+        Args:
+            model_stats: Dict from ModelPerformanceAnalyzer
+        """
+        self.weights = calculate_model_weights(model_stats, self.min_trades)
+        self.trade_count = 0
+    
+    def get_weight(self, model: str) -> float:
+        """
+        Get weight for a specific model.
+        
+        Args:
+            model: Model name
+        
+        Returns:
+            Weight (0.25-1.5, default 1.0)
+        """
+        return self.weights.get(model, 1.0)
+    
+    def record_trade(self):
+        """Record a trade for recalculation interval tracking."""
+        self.trade_count += 1
+    
+    def should_recalculate(self) -> bool:
+        """Check if weights should be recalculated."""
+        return self.trade_count >= self.recalc_interval
+    
+    def get_summary(self) -> Dict[str, Any]:
+        """Get weight summary."""
+        return {
+            "weights": self.weights,
+            "trade_count": self.trade_count,
+            "recalc_at": self.recalc_interval,
+            "total_models": len(self.weights),
+        }
+    
+    def print_weights(self):
+        """Print formatted weight table."""
+        print("\n📊 MODEL WEIGHTS")
+        print("-" * 40)
+        
+        if not self.weights:
+            print("  No weights calculated yet")
+            return
+        
+        # Sort by weight descending
+        sorted_weights = sorted(self.weights.items(), key=lambda x: x[1], reverse=True)
+        
+        for model, weight in sorted_weights:
+            bar_len = int(weight * 10)
+            bar = "█" * bar_len + "░" * (15 - bar_len)
+            status = ""
+            if weight >= 1.2:
+                status = "🔥"
+            elif weight >= 0.8:
+                status = "✅"
+            elif weight >= 0.5:
+                status = "⚠️"
+            else:
+                status = "🔴"
+            
+            print(f"  {model:20} {bar} {weight:.2f}x {status}")
+
+
+def get_model_weight_for_trade(
+    model_weights: Dict[str, float],
+    model_name: str,
+    default_weight: float = 1.0,
+) -> float:
+    """
+    Convenience function to get weight for trade sizing.
+    
+    Args:
+        model_weights: Dict of model → weight
+        model_name: Model being traded
+        default_weight: Default if model not found
+    
+    Returns:
+        Weight to apply to position size
+    """
+    return model_weights.get(model_name, default_weight)
+
+
+# =============================================================================
+# MODEL WEIGHT OPTIMIZATION v2 - EV-BASED
+# =============================================================================
+
+@dataclass
+class ModelEV:
+    """
+    Expected Value calculation for a model.
+    
+    Formula:
+        EV = (WinRate × AvgR) - (LossRate × 1R)
+    
+    Example:
+        Winrate ≈ 38–42%
+        Avg R ≈ 3.1R
+        EV = 0.40 × 3.1 - 0.60 × 1 = +0.64R
+        
+        🔥 This is prop-firm gold, not retail junk.
+    """
+    model_name: str
+    winrate: float          # As decimal (0.40 = 40%)
+    avg_r: float            # Average R on wins
+    ev: float               # Expected value
+    weight_score: float     # winrate × avg_r
+    classification: str     # "HIGH", "MEDIUM", "CONDITIONAL"
+
+
+def calculate_ev(winrate: float, avg_r: float, avg_loss: float = 1.0) -> float:
+    """
+    Calculate Expected Value using standard formula.
+    
+    EV = (WinRate × AvgR) - (LossRate × AvgLoss)
+    
+    Args:
+        winrate: Win rate as decimal (0-1)
+        avg_r: Average R on winning trades
+        avg_loss: Average R on losing trades (usually 1.0)
+    
+    Returns:
+        Expected R per trade
+    """
+    loss_rate = 1.0 - winrate
+    return (winrate * avg_r) - (loss_rate * avg_loss)
+
+
+def calculate_weight_score(winrate: float, avg_r: float) -> float:
+    """
+    Calculate weight score = winrate × avg_r
+    
+    This is the mathematical optimization formula.
+    
+    Args:
+        winrate: Win rate as decimal
+        avg_r: Average R on wins
+    
+    Returns:
+        Weight score
+    """
+    return winrate * avg_r
+
+
+def calculate_model_ev_weights(
+    model_stats: Dict[str, "ModelStats"],
+    min_trades: int = 10,
+) -> Dict[str, ModelEV]:
+    """
+    Calculate EV-based weights for all models.
+    
+    Philosophy:
+        - Do NOT remove low-winrate models if AvgR is high
+        - Model with 28% WR and 4.8R avg can outperform 50% WR with 1.5R
+        - Weight = winrate × avg_r (mathematically optimal)
+    
+    Classification:
+        - HIGH: weight_score >= 1.5 (e.g., 42% × 3.6R = 1.51)
+        - MEDIUM: weight_score >= 0.8 (e.g., 35% × 2.2R = 0.77)
+        - CONDITIONAL: weight_score >= 0.5 but needs context
+        - LOW: weight_score < 0.5 (reduce size)
+    
+    Args:
+        model_stats: Dict of model name → ModelStats
+        min_trades: Minimum trades for inclusion
+    
+    Returns:
+        Dict of model name → ModelEV
+    """
+    results = {}
+    
+    for model, stats in model_stats.items():
+        if model == "OVERALL":
+            continue
+        
+        if stats.trades < min_trades:
+            continue
+        
+        # Get winrate as decimal
+        winrate = stats.winrate / 100.0 if stats.winrate > 1 else stats.winrate
+        
+        # Average R on wins (need to calculate from stats)
+        # Use avg_r if positive, otherwise estimate from expectancy
+        if stats.wins > 0:
+            # Estimate avg winning R
+            # total_r = (wins × avg_win) - (losses × 1R)
+            # avg_win ≈ (total_r + losses) / wins
+            avg_win_r = abs(stats.avg_r) if stats.avg_r > 0 else 2.0
+        else:
+            avg_win_r = 0
+        
+        # Calculate EV and weight score
+        ev = calculate_ev(winrate, avg_win_r)
+        weight_score = calculate_weight_score(winrate, avg_win_r)
+        
+        # Classification
+        if weight_score >= 1.5:
+            classification = "HIGH"
+        elif weight_score >= 0.8:
+            classification = "MEDIUM"
+        elif weight_score >= 0.5 and ev > 0:
+            classification = "CONDITIONAL"
+        else:
+            classification = "LOW"
+        
+        results[model] = ModelEV(
+            model_name=model,
+            winrate=winrate,
+            avg_r=avg_win_r,
+            ev=round(ev, 3),
+            weight_score=round(weight_score, 3),
+            classification=classification,
+        )
+    
+    return results
+
+
+def get_ev_based_size_multiplier(model_ev: ModelEV) -> float:
+    """
+    Get position size multiplier based on model EV.
+    
+    Args:
+        model_ev: ModelEV object
+    
+    Returns:
+        Size multiplier (0.25 - 1.5)
+    """
+    classification_multipliers = {
+        "HIGH": 1.5,
+        "MEDIUM": 1.0,
+        "CONDITIONAL": 0.75,
+        "LOW": 0.25,
+    }
+    return classification_multipliers.get(model_ev.classification, 1.0)
+
+
+class ModelEVManager:
+    """
+    Manages EV-based model weights.
+    
+    Usage:
+        manager = ModelEVManager()
+        manager.update(analyzer.model_stats)
+        
+        ev_info = manager.get_model_ev("silver_bullet")
+        multiplier = manager.get_size_multiplier("silver_bullet")
+    """
+    
+    def __init__(self, min_trades: int = 10):
+        self.min_trades = min_trades
+        self.model_evs: Dict[str, ModelEV] = {}
+    
+    def update(self, model_stats: Dict[str, "ModelStats"]):
+        """Update from model statistics."""
+        self.model_evs = calculate_model_ev_weights(model_stats, self.min_trades)
+    
+    def get_model_ev(self, model: str) -> Optional[ModelEV]:
+        """Get EV info for a model."""
+        return self.model_evs.get(model)
+    
+    def get_size_multiplier(self, model: str) -> float:
+        """Get size multiplier for a model."""
+        ev_info = self.model_evs.get(model)
+        if ev_info:
+            return get_ev_based_size_multiplier(ev_info)
+        return 1.0  # Default neutral
+    
+    def get_weight_score(self, model: str) -> float:
+        """Get weight score (winrate × avg_r)."""
+        ev_info = self.model_evs.get(model)
+        return ev_info.weight_score if ev_info else 0.0
+    
+    def print_ev_table(self):
+        """Print formatted EV table."""
+        print("\n📊 MODEL EXPECTED VALUE ANALYSIS")
+        print("=" * 70)
+        print(f"{'Model':<20} {'WR%':>6} {'AvgR':>6} {'EV':>8} {'Score':>8} {'Class':>12}")
+        print("-" * 70)
+        
+        # Sort by weight score descending
+        sorted_evs = sorted(
+            self.model_evs.values(),
+            key=lambda x: x.weight_score,
+            reverse=True
+        )
+        
+        for ev in sorted_evs:
+            wr_pct = f"{ev.winrate*100:.1f}%"
+            avg_r = f"{ev.avg_r:.1f}R"
+            ev_str = f"{ev.ev:+.3f}R"
+            score = f"{ev.weight_score:.3f}"
+            
+            # Classification emoji
+            class_emoji = {
+                "HIGH": "🔥",
+                "MEDIUM": "✅",
+                "CONDITIONAL": "⚠️",
+                "LOW": "🔴",
+            }
+            emoji = class_emoji.get(ev.classification, "")
+            
+            print(f"{ev.model_name:<20} {wr_pct:>6} {avg_r:>6} {ev_str:>8} {score:>8} {emoji} {ev.classification:>10}")
+        
+        print("-" * 70)
+        print("\n📌 Classification Guide:")
+        print("   HIGH (≥1.5): Full size + runners allowed")
+        print("   MEDIUM (≥0.8): Standard size")
+        print("   CONDITIONAL (≥0.5, EV+): Reduced size, needs context")
+        print("   LOW (<0.5): Minimum size or skip")
+        print("\n💡 Key Insight: Low WR + High AvgR can outperform High WR + Low AvgR")
+
+
+def analyze_model_evs(trade_results: List[Any], min_trades: int = 10) -> ModelEVManager:
+    """
+    Convenience function to analyze model EVs.
+    
+    Args:
+        trade_results: List of TradeResult
+        min_trades: Minimum trades per model
+    
+    Returns:
+        ModelEVManager instance
+    """
+    analyzer = ModelPerformanceAnalyzer()
+    analyzer.analyze(trade_results)
+    
+    manager = ModelEVManager(min_trades=min_trades)
+    manager.update(analyzer.model_stats)
+    manager.print_ev_table()
+    
+    return manager
+

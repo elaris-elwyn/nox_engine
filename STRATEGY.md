@@ -1,0 +1,765 @@
+# 📈 NOX ENGINE TRADING STRATEGY
+
+> *"Time reveals. Liquidity confirms. Execution follows."*
+
+This document explains the ICT-based trading strategy implemented in NOX Engine.
+
+---
+
+## 📋 Table of Contents
+
+- [Core Philosophy](#-core-philosophy)
+- [The 7-Gate System](#-the-7-gate-system)
+- [ICT Models](#-ict-models)
+- [Entry Logic](#-entry-logic)
+- [Trade Management](#-trade-management)
+- [Replay Module](#-replay-module)
+- [Model Scoring System](#-model-scoring-system)
+- [Risk Management](#-risk-management)
+- [Data Providers](#-data-providers)
+- [Session Timing](#-session-timing)
+- [Prop-Firm Architecture (v2)](#-prop-firm-architecture-v2)
+- [What Makes This Different](#-what-makes-this-different)
+
+---
+
+## 🧠 Core Philosophy
+
+### The ICT Paradigm
+
+NOX Engine is built on **Inner Circle Trader (ICT)** concepts:
+
+1. **Time is everything** — Markets move in predictable windows (killzones)
+2. **Liquidity is the target** — Smart money hunts stop losses before reversing
+3. **Structure confirms intent** — Market structure shifts reveal institutional positioning
+4. **Location matters** — Entry at premium/discount zones with PD arrays
+
+### Key Principles
+
+| Principle | Meaning |
+|-----------|---------|
+| **Liquidity First** | No trade without liquidity taken |
+| **Time Gated** | Only trade in killzones |
+| **Structure Aligned** | Wait for MSS/CHOCH confirmation |
+| **Model Specific** | Each model has unique rules |
+
+---
+
+## 🚪 The 7-Gate System
+
+Every trade must pass through **7 sequential gates**. If ANY gate fails, NO TRADE.
+
+```
+┌─────────────────────────────────────────────────────────┐
+│  GATE 1: TIME ENGINE                                    │
+│  → Is current time in an active killzone?               │
+│  → Permission granted / denied                          │
+└─────────────────────┬───────────────────────────────────┘
+                      ▼
+┌─────────────────────────────────────────────────────────┐
+│  GATE 2: LIQUIDITY ENGINE                               │
+│  → Is liquidity being targeted?                         │
+│  → Has liquidity been taken (sweep/raid)?               │
+└─────────────────────┬───────────────────────────────────┘
+                      ▼
+┌─────────────────────────────────────────────────────────┐
+│  GATE 3: STRUCTURE ENGINE                               │
+│  → Has market structure shifted (MSS/CHOCH)?            │
+│  → Bullish or bearish bias confirmed?                   │
+└─────────────────────┬───────────────────────────────────┘
+                      ▼
+┌─────────────────────────────────────────────────────────┐
+│  GATE 4: PD ARRAY ENGINE                                │
+│  → Is price in a valid PD array (FVG, OB, etc.)?        │
+│  → Premium/Discount validated?                          │
+└─────────────────────┬───────────────────────────────────┘
+                      ▼
+┌─────────────────────────────────────────────────────────┐
+│  GATE 5: MODEL ENFORCER                                 │
+│  → Which ICT models are valid now?                      │
+│  → Silver Bullet, Unicorn, MMXM conditions met?         │
+└─────────────────────┬───────────────────────────────────┘
+                      ▼
+┌─────────────────────────────────────────────────────────┐
+│  GATE 6: CONFIDENCE ENGINE                              │
+│  → Calculate base + decay-adjusted score                │
+│  → Grade: A (actionable) / B / C / F                    │
+└─────────────────────┬───────────────────────────────────┘
+                      ▼
+┌─────────────────────────────────────────────────────────┐
+│  GATE 7: FINAL DECISION                                 │
+│  → TRADE_ALLOWED or NO_TRADE                            │
+│  → Complete reasoning logged                            │
+└─────────────────────────────────────────────────────────┘
+```
+
+### Gate Details
+
+#### Gate 1: Time Engine
+- **Purpose:** Only trade during high-probability windows
+- **Killzones:** London Open, NY AM, NY PM
+- **Logic:** Outside killzone = NO TRADE
+
+#### Gate 2: Liquidity Engine
+- **Purpose:** Confirm smart money has taken liquidity
+- **Targets:** BSL (Buy-Side Liquidity), SSL (Sell-Side Liquidity)
+- **Events:** EQH/EQL sweep, PDH/PDL raid, session H/L taken
+
+#### Gate 3: Structure Engine
+- **Purpose:** Confirm directional bias
+- **Events:** 
+  - MSS (Market Structure Shift)
+  - CHOCH (Change of Character)
+  - BOS (Break of Structure)
+- **Logic:** No structure shift = NO TRADE
+
+#### Gate 4: PD Array Engine
+- **Purpose:** Enter at high-value locations
+- **Arrays:**
+  - FVG (Fair Value Gap)
+  - OB (Order Block)
+  - Breaker Block
+  - Mitigation Block
+- **Zones:** Premium (sell zone) / Discount (buy zone)
+
+#### Gate 5: Model Enforcer
+- **Purpose:** Match conditions to specific ICT models
+- **Models:** Silver Bullet, 2024 Mentorship, MMXM, Unicorn
+
+#### Gate 6: Confidence Engine
+- **Purpose:** Score overall trade quality
+- **Scoring:** 0-100 with decay over time
+- **Grades:** A (≥75), B (≥60), C (≥45), F (<45)
+
+#### Gate 7: Final Decision
+- **Output:** TRADE_ALLOWED or NO_TRADE
+- **Logging:** Complete reasoning chain recorded
+
+---
+
+## 🎯 ICT Models
+
+### Silver Bullet Model
+
+**Type:** Time-based precision model
+
+**Prerequisites:**
+1. ✅ Inside Silver Bullet window (specific times)
+2. ✅ Liquidity taken (sweep confirmed)
+3. ✅ HTF bias alignment
+4. ✅ LTF FVG formed after MSS/CISD
+
+**Windows (IST):**
+| Session | Time |
+|---------|------|
+| London | 14:00 - 15:00 |
+| NY AM | 19:30 - 21:00 |
+| NY PM | 23:00 - 00:30 |
+
+**Entry:** First FVG after MSS in Silver Bullet window
+
+**Character:**
+- High frequency
+- Momentum dependent
+- Time is MOST important (35% weight)
+
+---
+
+### 2024 Mentorship Model
+
+**Type:** High-precision swing model
+
+**Prerequisites:**
+1. ✅ HTF PD array (NDOG, NWOG, IFVG)
+2. ✅ Liquidity engineering complete
+3. ✅ Clear displacement candle
+4. ✅ LTF confirmation
+
+**Key Concepts:**
+- **NDOG:** New Day Opening Gap
+- **NWOG:** New Week Opening Gap
+- **IFVG:** Institutional FVG (wide, impulsive)
+
+**Character:**
+- Lower frequency
+- Higher R potential
+- Liquidity is MOST important (30% weight)
+
+---
+
+### MMXM (Market Maker Model)
+
+**Type:** Price delivery blueprint
+
+**Phases:**
+1. **Original Consolidation** — Accumulation
+2. **Engineering** — Liquidity creation
+3. **Smart Money Reversal** — The turn
+4. **Distribution/Hunt** — Delivery to target
+
+**Use:** Provides campaign narrative context
+
+---
+
+### Unicorn Model
+
+**Type:** Nested confluence model
+
+**Prerequisites:**
+1. ✅ Order Block present
+2. ✅ FVG overlaps OB
+3. ✅ Premium/Discount zone aligned
+
+**Character:**
+- Highest confluence
+- Location is MOST important (35% weight)
+- Rare but powerful setups
+
+---
+
+## 🚀 Entry Logic
+
+### Phase 1: Entry Permission (NO RR CHECK)
+
+RR has **zero authority** at entry. If all gates pass → ENTER.
+
+```python
+def entry_permission(signal):
+    return all([
+        signal.time_ok,        # Gate 1
+        signal.liquidity_ok,   # Gate 2
+        signal.structure_ok,   # Gate 3
+        signal.pd_array_ok,    # Gate 4
+        signal.model_ok,       # Gate 5
+        signal.confidence_ok,  # Gate 6
+    ])
+```
+
+**Why no RR at entry?**
+- RR is not static
+- ICT trades expand after displacement
+- Best winners often start as <2R projections
+- Big runners would be rejected
+
+### Phase 2: RR Promotion (State Machine)
+
+RR is **earned**, not predicted.
+
+```
+OPEN → BREAKEVEN → TRAILING → RUNNER → EXITED
+```
+
+| State | Trigger | Action |
+|-------|---------|--------|
+| OPEN | Entry | Initial SL at liquidity |
+| BREAKEVEN | MFE ≥ 1R | Move SL to entry |
+| TRAILING | MFE ≥ 2R | Trail SL to swings |
+| RUNNER | MFE ≥ 3R | Unlock session targets |
+| EXITED | SL hit or target | Close trade |
+
+---
+
+## 📊 Trade Management
+
+### Stop Loss Logic (ICT-Consistent)
+
+SL is placed at **nearest liquidity** — where the trade idea is invalidated.
+
+| Direction | Stop Loss Location |
+|-----------|-------------------|
+| **Bullish** | Nearest sell-side liquidity below entry |
+| **Bearish** | Nearest buy-side liquidity above entry |
+
+**Liquidity Sources (in order):**
+1. Equal Highs/Lows (EQH/EQL) — Strongest
+2. Recent swing high/low
+3. Session high/low
+4. PDH/PDL
+
+### Trailing Logic
+
+| Stage | Action |
+|-------|--------|
+| At 1R | Move SL to breakeven |
+| At 2R | Trail SL to last protected swing |
+| At 3R | Unlock session targets, continue trailing |
+
+### Exit Logic
+
+```python
+def exit_logic(trade, price):
+    if trade.hit_sl():
+        return "stop_hit"
+    
+    if trade.state == TradeState.RUNNER:
+        if price.reached_session_target():
+            return "session_target"
+    
+    if trade.trailing_stop_hit():
+        return "trailing_stop"
+    
+    return None  # Continue holding
+```
+
+---
+
+## 🔄 Replay Module
+
+The `replay/` module handles post-entry trade simulation. It is **completely separate** from NOX Engine — NOX never sees TP/SL.
+
+### Module Components
+
+| File | Purpose |
+|------|---------|
+| `trade_simulator.py` | `ReplayTrade` class, `TradeState` enum |
+| `trailing_logic.py` | ICT-style trailing, exit detection |
+| `replay_runner.py` | Walk-forward simulation engine |
+| `liquidity_helpers.py` | Swing/liquidity detection |
+
+### TradeState Machine
+
+```
+OPEN → BREAKEVEN → TRAILING → RUNNER → EXITED
+```
+
+| State | Trigger | SL Action |
+|-------|---------|-----------|
+| `OPEN` | Entry | SL at nearest liquidity |
+| `BREAKEVEN` | MFE ≥ 1R | Move SL to entry |
+| `TRAILING` | MFE ≥ 2R | Trail SL to swings |
+| `RUNNER` | MFE ≥ 3R | Unlock session targets |
+| `EXITED` | SL hit | Close trade |
+
+### Usage
+
+```python
+from replay import run_trade_replay, ReplayTrade
+
+# Run single trade replay
+trade = run_trade_replay(df, decision, entry_idx=50)
+
+print(trade.outcome)     # WIN / LOSS
+print(trade.actual_r)    # Final R-multiple
+print(trade.state.name)  # EXITED
+print(trade.to_dict())   # Excel-ready dict
+```
+
+---
+
+## 🎰 Model Scoring System
+
+Instead of binary ALLOW/INVALID, trades are **scored 0-100**.
+
+### Scoring Components
+
+| Component | What It Measures |
+|-----------|------------------|
+| Time Score | Killzone quality, time remaining |
+| Liquidity Score | Sweep type, target quality |
+| Structure Score | BOS strength, displacement |
+| Location Score | PD array quality, zone alignment |
+| Momentum Score | Displacement candle strength |
+
+### Model-Specific Weights
+
+#### 2024_MENTORSHIP
+```
+Time:       15%  ░░░░░░░░░░░░░░░░░░░░
+Liquidity:  30%  ██████████░░░░░░░░░░  ← Most important
+Structure:  30%  ██████████░░░░░░░░░░
+Location:   25%  ████████░░░░░░░░░░░░
+```
+
+#### SILVER_BULLET
+```
+Time:       35%  ██████████████░░░░░░  ← Most important
+Liquidity:  20%  ██████░░░░░░░░░░░░░░
+Structure:  25%  ████████░░░░░░░░░░░░
+Location:   20%  ██████░░░░░░░░░░░░░░
+```
+
+#### UNICORN
+```
+Time:       15%  ░░░░░░░░░░░░░░░░░░░░
+Liquidity:  25%  ████████░░░░░░░░░░░░
+Structure:  25%  ████████░░░░░░░░░░░░
+Location:   35%  ██████████████░░░░░░  ← Most important
+```
+
+### Entry Thresholds
+
+| Score | 2024_MENTORSHIP | SILVER_BULLET |
+|-------|-----------------|---------------|
+| ≥75/80 | Full Size | Full Size |
+| ≥65/70 | Half Size | Scalp |
+| ≥55/60 | Watchlist | Watchlist |
+| <55/60 | Skip | Skip |
+
+---
+
+## 📡 Data Providers
+
+NOX Engine supports multiple data providers for CME futures and index data.
+
+### Provider Options
+
+| Provider | CME Futures | API Key | Best For |
+|----------|-------------|---------|----------|
+| **Polygon.io** | ✅ NQ, ES, CL, GC | Required | Production |
+| **Databento** | ✅ Official CME | Required | Institutional |
+| **IBKR** | ✅ Full access | Account | Existing users |
+| **CSV** | ✅ Any data | None | Backtesting |
+| **Yahoo** | ❌ Indices only | None | Quick testing |
+
+### Configuration
+
+```python
+# In main.py
+DATA_PROVIDER = "polygon"  # or "databento", "ibkr", "csv", "yahoo"
+SYMBOL = "NQ"              # CME futures with Polygon/Databento/IBKR
+
+# Or via environment variables
+export NOX_DATA_PROVIDER=polygon
+export NOX_API_KEY=your_api_key
+```
+
+### CME Futures Symbols
+
+| Symbol | Contract |
+|--------|----------|
+| `NQ` | Nasdaq E-mini |
+| `ES` | S&P 500 E-mini |
+| `YM` | Dow E-mini |
+| `CL` | Crude Oil |
+| `GC` | Gold |
+
+### Install Provider Libraries
+
+```bash
+pip install polygon-api-client  # Polygon.io
+pip install databento           # Databento
+pip install ib_insync           # Interactive Brokers
+```
+
+---
+
+## 💰 Risk Management
+
+### Position Sizing
+
+| Grade | Size |
+|-------|------|
+| A (≥75) | Full position |
+| B (≥65) | Half position |
+| C (≥55) | Paper trade / Watchlist |
+| F (<55) | No trade |
+
+### Risk Per Trade
+
+- **Maximum risk:** 1-2% of account per trade
+- **R-multiple tracking:** All P/L measured in R
+
+### The NOX Non-Negotiables
+
+1. ❌ **Never trade outside killzones**
+2. ❌ **Never trade without liquidity taken**
+3. ❌ **Never trade against structure**
+4. ❌ **Never chase — wait for PD array**
+5. ❌ **Never override the system**
+
+---
+
+## ⏰ Session Timing
+
+### Killzones (IST)
+
+| Killzone | Time (IST) | Character |
+|----------|------------|-----------|
+| 🇬🇧 London Open | 14:00 - 15:00 | Reversal setups |
+| 🇺🇸 NY AM | 19:30 - 21:00 | Highest volume |
+| 🇺🇸 NY PM | 23:00 - 00:30 | Continuation |
+
+### Macro Timing
+
+| Window | Time (IST) | Behavior |
+|--------|------------|----------|
+| London Pre | 12:00 - 14:00 | Asian range forms |
+| London | 14:00 - 17:30 | Range expansion |
+| NY Pre | 17:30 - 19:30 | Consolidation |
+| NY Open | 19:30 - 21:00 | Major moves |
+| NY Lunch | 21:00 - 23:00 | Dead zone |
+| NY PM | 23:00 - 01:30 | Trend continuation |
+
+### Days to Avoid
+
+- ❌ NFP Friday
+- ❌ FOMC days (wait for volatility)
+- ❌ Major holidays (low liquidity)
+- ⚠️ Monday (wait for weekly bias)
+
+---
+
+## 🏆 What Makes This Different
+
+### Traditional Trading
+
+```
+Entry → Fixed TP → Fixed SL → Hope
+```
+
+- Predicts RR at entry
+- Static targets
+- No adaptation
+
+### NOX Engine (ICT)
+
+```
+Gates → Entry → State Machine → Dynamic Management
+```
+
+- RR earned through price action
+- Trailing based on structure
+- Adapts to market delivery
+
+### The Edge
+
+| Aspect | Traditional | NOX Engine |
+|--------|-------------|------------|
+| Entry | Indicator-based | Time + Liquidity + Structure |
+| RR | Predicted | Earned dynamically |
+| Stop Loss | Fixed pips | Liquidity-based |
+| Take Profit | Fixed target | Trailing + Session targets |
+| Filtering | None | 7-Gate system |
+| Adaptation | None | State machine |
+
+### Expected Performance
+
+| Metric | Target |
+|--------|--------|
+| Win Rate | 50-60% |
+| Avg R | 1.5-3.5 |
+| Profit Factor | >2.5 |
+| Max Drawdown | <15% |
+| Fat Tails (5R+) | 10-15% of wins |
+
+---
+
+## 📚 Key Concepts Glossary
+
+| Term | Definition |
+|------|------------|
+| **BSL** | Buy-Side Liquidity (stops above highs) |
+| **SSL** | Sell-Side Liquidity (stops below lows) |
+| **MSS** | Market Structure Shift |
+| **CHOCH** | Change of Character |
+| **BOS** | Break of Structure |
+| **FVG** | Fair Value Gap (imbalance) |
+| **OB** | Order Block |
+| **EQH/EQL** | Equal Highs/Lows |
+| **PDH/PDL** | Previous Day High/Low |
+| **PWH/PWL** | Previous Week High/Low |
+| **NDOG** | New Day Opening Gap |
+| **NWOG** | New Week Opening Gap |
+| **IFVG** | Institutional FVG |
+| **PD Array** | Premium/Discount Array |
+| **MFE** | Maximum Favorable Excursion |
+| **MAE** | Maximum Adverse Excursion |
+
+---
+
+## 🎯 Summary
+
+NOX Engine implements a **rules-based, time-gated, liquidity-confirmed** ICT trading system:
+
+1. **Wait for killzone** (Time)
+2. **Wait for liquidity sweep** (Liquidity)
+3. **Wait for structure shift** (Structure)
+4. **Enter at PD array** (Location)
+5. **Let RR develop** (Management)
+6. **Trail to session targets** (Exit)
+
+> *"The market has to earn your entry. Then it has to earn your exit."*
+
+---
+
+## 🏦 Prop-Firm Architecture (v2)
+
+NOX Engine v2 introduces a **prop-firm optimized** risk management system.
+
+### Core Philosophy
+
+> *"Entry threshold slightly LOWER, Trade management MUCH stricter"*
+
+Traditional thinking: 70% WR with 1.5R average  
+NOX thinking: **40% WR with 3.0R average** = Same expectancy, BETTER protection
+
+### The Key Insight
+
+```
+Prop firms don't care about winrate.
+They care about:
+  - Max drawdown
+  - Loss clustering  
+  - Risk discipline
+```
+
+### Risk Presets
+
+Three trading phases with different risk parameters:
+
+| Phase | Risk/Trade | Max Daily Loss | BE at | Trades/Day |
+|-------|------------|----------------|-------|------------|
+| **CONSERVATIVE** | 0.25% | 1.0% | 0.8R | 2 |
+| **STANDARD** | 0.5% | 1.5% | 1.0R | 3 |
+| **AGGRESSIVE** | 0.75% | 2.0% | 1.2R | 3 |
+
+Usage:
+```python
+from core.risk_presets import get_preset, RiskController
+
+preset = get_preset("conservative")  # For evaluation phase
+controller = RiskController(preset)
+
+if controller.can_trade():
+    # Execute trade
+    controller.record_trade(result_r=-0.5)
+
+if controller.is_daily_limit_hit():
+    # Stop trading for the day
+```
+
+### TrailState Machine (v2)
+
+Fib-based trailing with configurable thresholds:
+
+```
+INITIAL → BREAKEVEN → STRUCTURE_TRAIL → AGGRESSIVE
+```
+
+| State | Trigger | SL Action |
+|-------|---------|-----------|
+| `INITIAL` | Entry | SL at initial (max loss = 1R) |
+| `BREAKEVEN` | MFE ≥ be_at_r | Move SL to entry |
+| `STRUCTURE_TRAIL` | MFE ≥ trail_at_r | Trail to swing structure |
+| `AGGRESSIVE` | MFE ≥ aggressive_at_r | Trail to micro-structure |
+
+Default thresholds (configurable per preset):
+- BE at 1.0R
+- Structure trail at 1.5R
+- Aggressive at 2.0R
+- Force exit at 2.5R
+
+Usage:
+```python
+from replay.trailing_logic import TrailingManager, TrailConfig
+
+config = TrailConfig(
+    be_at_r=0.8,      # Early BE for prop firm safety
+    trail_at_r=1.5,
+    aggressive_at_r=2.0,
+    force_exit_r=2.5  # Capture profits
+)
+
+manager = TrailingManager(config)
+
+for candle in candles:
+    exit_price, reason, state = manager.process(
+        trade, candle.high, candle.low,
+        recent_swing, micro_swing
+    )
+```
+
+### FSM v2: Risk Controller (Not Gatekeeper)
+
+**Philosophy Change:**
+> *"A trade without full narrative is a trade with reduced size, not no trade."*
+
+FSM no longer blocks trades. Instead, it modulates:
+- **Position size** (1.0x → 0.25x)
+- **Trailing mode** (normal → tight → aggressive)
+- **Breakeven acceleration** (faster BE for weak setups)
+
+| FSM State | Size Mult | Trail Mode | BE Adjust |
+|-----------|-----------|------------|-----------|
+| EXECUTION_ALLOWED | 1.0x | normal | +0.0R |
+| PD_ARRAY_REACHED | 0.85x | normal | +0.0R |
+| DISPLACEMENT_CONFIRMED | 0.75x | tight | -0.1R |
+| STRUCTURE_SHIFT | 0.5x | tight | -0.2R |
+| LIQUIDITY_TAKEN | 0.35x | aggressive | -0.3R |
+| LIQUIDITY_TARGETED | 0.25x | aggressive | -0.4R |
+| TIME_ACTIVE/IDLE | 0.25x | aggressive | -0.5R |
+
+Usage:
+```python
+from core.fsm_engine import FSMRiskController
+
+controller = FSMRiskController(fsm_engine)
+params = controller.get_trade_params(base_be_r=1.0)
+
+# params = {
+#     "size_multiplier": 0.75,
+#     "trailing_mode": "tight",
+#     "adjusted_be_r": 0.9,
+#     "can_take_runner": True,
+#     "fsm_state": "DISPLACEMENT_CONFIRMED",
+#     "warning": "No PD array retracement yet"
+# }
+```
+
+### Model Expectancy Weighting
+
+Models with higher expectancy get more size allocation.
+
+Formula:
+```
+E = (Pw × AvgRw) - (Pl × AvgRl)
+weight = model_expectancy / avg(all_expectancies)
+```
+
+| Expectancy | Weight | Status |
+|------------|--------|--------|
+| > 0.5R | 1.2x - 1.5x | 🔥 Hot model |
+| 0.2R - 0.5R | 0.8x - 1.2x | ✅ Normal |
+| 0R - 0.2R | 0.5x - 0.8x | ⚠️ Watch |
+| < 0R | 0.25x | 🔴 Reduce exposure |
+
+Usage:
+```python
+from analysis.model_performance import ModelWeightManager
+
+manager = ModelWeightManager(min_trades=10)
+manager.update(analyzer.model_stats)
+
+weight = manager.get_weight("silver_bullet")  # e.g., 1.2
+final_size = base_size * weight
+```
+
+### Combined Position Sizing
+
+Final position size combines all factors:
+
+```python
+from core.risk_presets import calculate_position_size
+
+size = calculate_position_size(
+    account_balance=100000,
+    risk_preset=CONSERVATIVE_PRESET,
+    stop_loss_points=10,
+    point_value=20,        # NQ = $20/pt
+    model_weight=1.2,      # From expectancy
+    fsm_multiplier=0.75,   # From FSM state
+)
+# size = ~2.25 contracts
+```
+
+### Why This Works for Prop Firms
+
+1. **Loss clustering prevention:** Daily/weekly limits, trade count limits
+2. **Protected downside:** Accelerated BE on weak setups
+3. **Dynamic risk:** Full size only on perfect narratives
+4. **Profit capture:** Forced exits at 2.5R to bank winners
+5. **Model accountability:** Poor performers get reduced allocation
+
+---
+
+**NOX Engine keeps you: clean | honest | scalable**
