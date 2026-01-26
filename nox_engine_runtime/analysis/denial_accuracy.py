@@ -1,0 +1,292 @@
+"""
+Denial Accuracy Evaluator
+
+This is an ELITE METRIC that answers:
+    "Was NOX correct to skip this trade?"
+
+Logic:
+    1. Take all DENIED / SKIPPED events
+    2. Simulate same TP/SL rules (ICT-consistent)
+    3. If most → LOSS → engine is correct
+    
+Metric:
+    Denial Accuracy = Losing Skipped Trades / Total Skipped Trades
+
+Benchmark:
+    - Above 65-70% = Excellent
+    - Above 75% = Institutional-grade
+    - Above 80% = Elite filter
+
+This proves that NOX isn't just avoiding trades randomly -
+it's correctly identifying low-quality setups.
+"""
+
+from typing import Dict, List, Any, Optional
+from dataclasses import dataclass, field
+from collections import defaultdict
+
+
+@dataclass
+class DenialStats:
+    """Statistics for denial accuracy analysis"""
+    total_denied: int = 0
+    would_have_lost: int = 0
+    would_have_won: int = 0
+    would_have_been_invalid: int = 0
+    
+    # By denial reason
+    by_reason: Optional[Dict[str, Dict[str, int]]] = None
+    
+    # By model (denied model assignments)
+    by_model: Optional[Dict[str, Dict[str, int]]] = None
+    
+    # Accuracy metrics
+    denial_accuracy: float = 0.0  # % of denied trades that would have lost
+    missed_wins: float = 0.0  # % of denied trades that would have won
+    
+    # R analysis of hypothetical trades
+    avg_r_if_taken: float = 0.0
+    saved_r: float = 0.0  # R saved by denying losing trades
+    
+    def __post_init__(self):
+        if self.by_reason is None:
+            self.by_reason = {}
+        if self.by_model is None:
+            self.by_model = {}
+
+
+class DenialAccuracyEvaluator:
+    """
+    Evaluates the quality of NOX's trade denial decisions.
+    
+    This is a post-analysis tool that:
+    1. Takes denied trades from nox_log
+    2. Simulates what would have happened (using forward data)
+    3. Calculates denial accuracy metrics
+    
+    A high denial accuracy means NOX is correctly filtering noise.
+    """
+    
+    def __init__(self):
+        self.stats: Optional[DenialStats] = None
+        self.denied_results: List[Any] = []
+    
+    def analyze(self, denied_trade_results: List[Any], decisions: Optional[List[Dict]] = None) -> DenialStats:
+        """
+        Analyze denied trade outcomes.
+        
+        Args:
+            denied_trade_results: List of TradeResult from OutcomeEvaluator.evaluate_denied_trades()
+            decisions: Original decisions list (for denial reasons)
+        
+        Returns:
+            DenialStats with accuracy metrics
+        """
+        self.denied_results = denied_trade_results
+        self.stats = DenialStats()
+        self.stats.by_model = {}
+        self.stats.by_reason = {}
+        
+        # Build denial reason lookup if decisions provided
+        denial_reasons: Dict[tuple, str] = {}
+        if decisions:
+            for d in decisions:
+                if d.get("decision") != "TRADE_ALLOWED":
+                    key = (d.get("candle_index"), d.get("timestamp"))
+                    denial_reasons[key] = d.get("decision_reason", "unknown")
+        
+        # Process each denied trade result
+        for result in denied_trade_results:
+            self.stats.total_denied += 1
+            
+            # Get outcome
+            if hasattr(result, "outcome"):
+                outcome = result.outcome
+                actual_r = result.actual_r
+                model = result.model
+                timestamp = result.entry_timestamp
+            else:
+                outcome = result.get("outcome", "LOSS")
+                actual_r = result.get("actual_r", -1)
+                model = result.get("model", "unknown")
+                timestamp = result.get("entry_timestamp", "")
+            
+            # Categorize outcome
+            if outcome == "WIN":
+                self.stats.would_have_won += 1
+            elif outcome == "LOSS":
+                self.stats.would_have_lost += 1
+            elif outcome == "INVALID":
+                self.stats.would_have_been_invalid += 1
+                continue  # Don't count invalid in accuracy
+            
+            # Track by model
+            if self.stats.by_model is not None:
+                if model not in self.stats.by_model:
+                    self.stats.by_model[model] = {"wins": 0, "losses": 0, "invalid": 0}
+                
+                if outcome == "WIN":
+                    self.stats.by_model[model]["wins"] += 1
+                elif outcome == "LOSS":
+                    self.stats.by_model[model]["losses"] += 1
+                else:
+                    self.stats.by_model[model]["invalid"] += 1
+            
+            # Track R
+            if outcome == "LOSS":
+                self.stats.saved_r += abs(actual_r)
+            
+            self.stats.avg_r_if_taken += actual_r
+        
+        # Calculate accuracy metrics
+        valid_denied = self.stats.would_have_won + self.stats.would_have_lost
+        
+        if valid_denied > 0:
+            self.stats.denial_accuracy = round(
+                self.stats.would_have_lost / valid_denied * 100, 2
+            )
+            self.stats.missed_wins = round(
+                self.stats.would_have_won / valid_denied * 100, 2
+            )
+            self.stats.avg_r_if_taken = round(
+                self.stats.avg_r_if_taken / valid_denied, 2
+            )
+        
+        self.stats.saved_r = round(self.stats.saved_r, 2)
+        
+        return self.stats
+    
+    def get_accuracy_grade(self) -> str:
+        """
+        Get letter grade for denial accuracy.
+        
+        Returns:
+            Grade string with emoji indicator
+        """
+        if not self.stats:
+            return "❓ NO DATA"
+        
+        acc = self.stats.denial_accuracy
+        
+        if acc >= 80:
+            return "🏆 ELITE (80%+)"
+        elif acc >= 75:
+            return "💎 INSTITUTIONAL (75%+)"
+        elif acc >= 70:
+            return "✅ EXCELLENT (70%+)"
+        elif acc >= 65:
+            return "👍 GOOD (65%+)"
+        elif acc >= 55:
+            return "⚠️  AVERAGE (55%+)"
+        else:
+            return "❌ POOR (<55%)"
+    
+    def print_report(self):
+        """Print formatted denial accuracy report"""
+        if not self.stats:
+            print("No denial analysis data. Run analyze() first.")
+            return
+        
+        print("\n" + "=" * 70)
+        print("  🎯 DENIAL ACCURACY REPORT (ELITE METRIC)")
+        print("=" * 70)
+        
+        print(f"\n  Question: Was NOX correct to skip these trades?")
+        print(f"  " + "-" * 50)
+        
+        # Core metrics
+        print(f"\n  📊 DENIAL BREAKDOWN:")
+        print(f"     Total Trades Denied: {self.stats.total_denied}")
+        print(f"     Would Have Lost: {self.stats.would_have_lost}")
+        print(f"     Would Have Won: {self.stats.would_have_won}")
+        print(f"     Invalid (bad RR): {self.stats.would_have_been_invalid}")
+        
+        # The money metric
+        print(f"\n  💰 DENIAL ACCURACY:")
+        print(f"     {self.stats.denial_accuracy}% of denied trades would have LOST")
+        
+        # Visual bar
+        acc = self.stats.denial_accuracy
+        bar = "█" * int(acc / 5) + "░" * (20 - int(acc / 5))
+        print(f"     [{bar}] {acc}%")
+        
+        # Grade
+        grade = self.get_accuracy_grade()
+        print(f"\n     Grade: {grade}")
+        
+        # Interpretation
+        print(f"\n  📈 INTERPRETATION:")
+        if acc >= 70:
+            print(f"     ✅ NOX is correctly filtering low-quality setups")
+            print(f"     ✅ The engine's denial logic is sound")
+        elif acc >= 55:
+            print(f"     ⚠️  NOX is marginally better than random")
+            print(f"     ⚠️  Consider tightening entry criteria")
+        else:
+            print(f"     ❌ NOX is denying too many good trades")
+            print(f"     ❌ Entry criteria may be too strict")
+        
+        # R analysis
+        print(f"\n  💵 R IMPACT:")
+        print(f"     R Saved by Denying Losers: {self.stats.saved_r}R")
+        print(f"     Avg R if All Denied Taken: {self.stats.avg_r_if_taken}R")
+        
+        if self.stats.avg_r_if_taken < 0:
+            print(f"     → Good! Taking these trades = net negative")
+        else:
+            print(f"     → Warning: Some value left on table")
+        
+        # By model breakdown
+        if self.stats.by_model:
+            print(f"\n  📊 DENIALS BY MODEL:")
+            # Sort with None-safe key
+            for model, counts in sorted(self.stats.by_model.items(), key=lambda x: str(x[0] or "UNKNOWN")):
+                total = counts["wins"] + counts["losses"]
+                if total > 0:
+                    model_acc = counts["losses"] / total * 100
+                    model_name = model if model else "UNKNOWN"
+                    print(f"     {model_name}: {counts['losses']}L / {counts['wins']}W ({model_acc:.1f}% accuracy)")
+        
+        print("\n" + "=" * 70)
+        
+        # Benchmark reference
+        print(f"\n  📚 BENCHMARK REFERENCE:")
+        print(f"     > 65-70%  = Excellent filter")
+        print(f"     > 75%     = Institutional-grade")
+        print(f"     > 80%     = Elite (rarely achieved)")
+        print(f"     < 55%     = Filter may be too aggressive")
+        
+        print("\n" + "=" * 70)
+    
+    def get_summary(self) -> Dict[str, Any]:
+        """Get summary dictionary of denial accuracy"""
+        if not self.stats:
+            return {}
+        
+        return {
+            "total_denied": self.stats.total_denied,
+            "would_have_lost": self.stats.would_have_lost,
+            "would_have_won": self.stats.would_have_won,
+            "would_have_been_invalid": self.stats.would_have_been_invalid,
+            "denial_accuracy": self.stats.denial_accuracy,
+            "missed_wins_pct": self.stats.missed_wins,
+            "r_saved": self.stats.saved_r,
+            "avg_r_if_taken": self.stats.avg_r_if_taken,
+            "grade": self.get_accuracy_grade(),
+            "by_model": self.stats.by_model
+        }
+
+
+def calculate_denial_accuracy(denied_results: List[Any]) -> float:
+    """
+    Quick function to calculate denial accuracy.
+    
+    Args:
+        denied_results: List of TradeResult for denied trades
+    
+    Returns:
+        Denial accuracy as percentage
+    """
+    evaluator = DenialAccuracyEvaluator()
+    stats = evaluator.analyze(denied_results)
+    return stats.denial_accuracy

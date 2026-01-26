@@ -15,6 +15,7 @@ A deterministic market observation system built around ICT (Inner Circle Trader)
 - [Configuration](#-configuration)
 - [How It Works](#-how-it-works)
 - [Core Components](#-core-components)
+- [Post-Replay Analysis](#-post-replay-analysis)
 - [Trading Models](#-trading-models)
 - [FSM Modes](#-fsm-modes)
 - [Understanding Output](#-understanding-output)
@@ -42,11 +43,19 @@ pip install -r requirements.txt
 python main.py
 ```
 
-### Step 3: Review Results
+### Step 3: Analyze Results
+
+```bash
+# Run post-replay outcome analysis
+python run_analysis.py --log ../nox_log.json
+```
+
+### Step 4: Review Results
 
 After execution completes:
 - Check terminal output for decision summary
 - Review `nox_log.json` for complete audit trail
+- Run analysis for win rate, R-multiples, and denial accuracy
 
 ---
 
@@ -201,6 +210,110 @@ NOX ENGINE processes market data through a **7-layer hierarchical gate system**:
 
 ---
 
+## 📈 Post-Replay Analysis
+
+NOX ENGINE includes a **Post-Replay Outcome Evaluator** for measuring performance with ICT-consistent metrics.
+
+### Architecture
+
+```
+NOX ENGINE (decision only)
+        ↓
+   nox_log.json
+        ↓
+OUTCOME EVALUATOR (can look forward)
+        ↓
+Model-wise Win Rate, R-multiples, Denial Accuracy
+```
+
+> ⚠️ **NOX NEVER sees TP/SL** — TP/SL exists ONLY for evaluation
+
+### Running Analysis
+
+```bash
+cd nox_engine_runtime
+
+# Basic analysis
+python run_analysis.py --log ../nox_log.json
+
+# Export results to JSON
+python run_analysis.py --log ../nox_log.json --export
+
+# Custom minimum RR (default: 2.0)
+python run_analysis.py --log ../nox_log.json --min-rr 2.5
+```
+
+### ICT-Consistent Stop Loss Logic
+
+| Direction | Stop Loss Location |
+|-----------|-------------------|
+| **Bullish** | Nearest sell-side liquidity below entry (swing low, EQL, session low) |
+| **Bearish** | Nearest buy-side liquidity above entry (swing high, EQH, session high) |
+
+### Trailing Take Profit Logic
+
+| Stage | Action |
+|-------|--------|
+| **At 1R** | Move SL to breakeven |
+| **At 2R** | Trail SL to last protected swing |
+| **Continue** | Until SL hit or session ends |
+
+❌ **If projected RR < 1:2 → trade is INVALID for evaluation**
+
+### Output Metrics
+
+**Per Model:**
+- Win rate
+- Average R achieved
+- Maximum R achieved
+- Trade frequency
+- R distribution (fat tails = good)
+
+**Engine Quality:**
+- Allowed trade expectancy
+- Denial accuracy (elite metric)
+- R saved by correct denials
+- Quality score (0-100)
+
+### Denial Accuracy (Elite Metric)
+
+This answers: *"Was NOX correct to skip?"*
+
+```
+Denial Accuracy = Losing Skipped Trades / Total Skipped Trades
+```
+
+| Score | Grade |
+|-------|-------|
+| > 80% | 🏆 Elite |
+| > 75% | 💎 Institutional |
+| > 70% | ✅ Excellent |
+| > 65% | 👍 Good |
+| < 55% | ❌ Too aggressive |
+
+### Sample Output
+
+```
+================================================================================
+  📊 MODEL PERFORMANCE REPORT (ICT-CONSISTENT EVALUATION)
+================================================================================
+  Trades: 177 (W: 23 | L: 44 | Invalid: 110)
+  Win Rate: 34.33%
+  Avg R: 2.09
+  Expectancy: 2.09 R/trade
+  Profit Factor: 4.19
+  Fat Tails (3R+ wins): 69.6%
+  
+  Overall Grade: 🏆 INSTITUTIONAL GRADE
+================================================================================
+```
+
+### Reality Check
+
+> ❗ A system with **35-45% win rate** and **Avg R = 2.5-3.5** with high denial accuracy is FAR superior to a 65% win-rate scalper. **ICT systems live here.**
+
+---
+
 ## 📊 Trading Models
 
 NOX ENGINE supports multiple ICT trading models:
@@ -330,6 +443,8 @@ nox_engine/
 │
 ├── nox_engine_runtime/          # 🔥 Main executable code
 │   ├── main.py                  # Entry point - RUN THIS
+│   ├── run_analysis.py          # Post-replay analysis runner
+│   ├── analysis_demo.py         # Demo with sample data
 │   ├── requirements.txt         # Python dependencies
 │   ├── visualize_replay.py      # Chart visualization
 │   ├── nox_log.json             # Runtime log output
@@ -346,6 +461,12 @@ nox_engine/
 │   │   ├── confidence_decay.py  # Time-decay logic
 │   │   ├── candle_processor.py  # Candle handler
 │   │   └── logger.py            # Decision logging
+│   │
+│   ├── analysis/                # 📊 Post-replay evaluation
+│   │   ├── __init__.py
+│   │   ├── outcome_evaluator.py # ICT-consistent TP/SL evaluation
+│   │   ├── model_performance.py # Per-model win rate, R-multiples
+│   │   └── denial_accuracy.py   # Elite metric: denial accuracy
 │   │
 │   └── data_feed/               # Data sources
 │       ├── fetch_historical.py  # Yahoo Finance fetcher
@@ -414,6 +535,7 @@ These rules are HARDCODED into NOX ENGINE:
 - ❌ **Not a signal service** - It validates YOUR thesis
 - ❌ **Not indicator-based** - Time and liquidity govern all
 - ❌ **Not predictive** - It reacts to confirmed conditions
+- ❌ **Not obsessed with win rate** - R-multiples and expectancy matter more
 
 ---
 
@@ -427,8 +549,34 @@ NOX ENGINE embodies the ICT principle that **time governs price**. It removes em
 2. **What** must happen first (liquidity + structure)
 3. **Where** entries are valid (PD arrays)
 4. **Why** a setup exists (MMXM narrative)
+5. **How** to measure success (R-multiples, not win rate)
 
 The engine is **silent, disciplined, and time-bound**.
+
+### Key Principles
+
+| Principle | Implementation |
+|-----------|----------------|
+| **Clean** | NOX never sees TP/SL - evaluation is separate |
+| **Honest** | All decisions logged with full reasoning |
+| **Scalable** | Same rules work across timeframes and markets |
+
+---
+
+## 📊 Latest Performance (Sample)
+
+```
+┌────────────────────────────────────────┐
+│  Win Rate:        34.33%               │
+│  Avg R:           2.09                 │
+│  Expectancy:      2.09 R/trade         │
+│  Profit Factor:   4.19                 │
+│  Fat Tails:       69.6% (3R+ wins)     │
+│  Denial Accuracy: 61.74%               │
+│  Quality Score:   90/100               │
+│  Grade:           🏆 INSTITUTIONAL     │
+└────────────────────────────────────────┘
+```
 
 ---
 
@@ -448,3 +596,5 @@ Private repository - Internal use only
 ---
 
 *Built with ICT methodology. Time reveals. Liquidity confirms. Execution follows.*
+
+**NOX Engine keeps you: clean | honest | scalable**

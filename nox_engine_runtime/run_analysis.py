@@ -1,0 +1,374 @@
+"""
+NOX ENGINE - Post-Replay Analysis Runner
+
+This script ties together all analysis components to evaluate
+NOX Engine performance after a replay session.
+
+Architecture:
+    nox_log.json + candles.csv
+              ↓
+    OutcomeEvaluator (ICT SL/TP)
+              ↓
+    ┌─────────────┬──────────────────┐
+    │             │                  │
+    ModelPerf   DenialAccuracy    Session
+    Analyzer     Evaluator        Report
+              ↓
+    Comprehensive Performance Report
+
+Usage:
+    python run_analysis.py                    # Use default files
+    python run_analysis.py --log custom.json  # Custom log file
+    python run_analysis.py --export           # Export to JSON
+    
+Output Metrics:
+    - Per-model win rate, avg R, max R
+    - Denial accuracy (elite metric)
+    - Expectancy calculations
+    - R distribution analysis
+    - Session-level breakdown
+"""
+
+import json
+import argparse
+from pathlib import Path
+from typing import Dict, List, Any, Optional
+from datetime import datetime
+from dataclasses import asdict
+
+# Local imports
+from analysis.outcome_evaluator import OutcomeEvaluator, TradeResult
+from analysis.model_performance import ModelPerformanceAnalyzer, analyze_and_print
+from analysis.denial_accuracy import DenialAccuracyEvaluator
+
+
+class NOXAnalyzer:
+    """
+    Main analyzer that coordinates all analysis components.
+    
+    This is the entry point for post-replay evaluation.
+    """
+    
+    def __init__(
+        self,
+        log_file: str = "nox_log.json",
+        candles_file: Optional[str] = None,
+        min_rr: float = 2.0
+    ):
+        """
+        Args:
+            log_file: Path to nox_log.json
+            candles_file: Path to candles CSV (optional, extracts from log if not provided)
+            min_rr: Minimum Risk:Reward for valid trades
+        """
+        self.log_file = log_file
+        self.candles_file = candles_file
+        self.min_rr = min_rr
+        
+        self.decisions: List[Dict] = []
+        self.candles: List[Dict] = []
+        
+        # Analysis components
+        self.outcome_evaluator: Optional[OutcomeEvaluator] = None
+        self.model_analyzer: Optional[ModelPerformanceAnalyzer] = None
+        self.denial_analyzer: Optional[DenialAccuracyEvaluator] = None
+        
+        # Results
+        self.allowed_results: List[TradeResult] = []
+        self.denied_results: List[TradeResult] = []
+    
+    def load_data(self):
+        """Load decision log and candle data"""
+        # Load decisions
+        try:
+            with open(self.log_file, "r") as f:
+                self.decisions = json.load(f)
+            print(f"✅ Loaded {len(self.decisions)} decision snapshots from {self.log_file}")
+        except FileNotFoundError:
+            raise FileNotFoundError(f"Log file not found: {self.log_file}")
+        except json.JSONDecodeError:
+            raise ValueError(f"Invalid JSON in log file: {self.log_file}")
+        
+        if not self.decisions:
+            raise ValueError("Log file is empty. Run a replay first.")
+        
+        # Extract candles from decisions
+        self.candles = []
+        for d in self.decisions:
+            price = d.get("price", {})
+            candle = {
+                "timestamp": d.get("timestamp"),
+                "open": price.get("open", 0),
+                "high": price.get("high", 0),
+                "low": price.get("low", 0),
+                "close": price.get("close", 0)
+            }
+            self.candles.append(candle)
+        
+        print(f"✅ Extracted {len(self.candles)} candles from decision log")
+        
+        # Optionally load separate candles file
+        if self.candles_file:
+            try:
+                import pandas as pd
+                df = pd.read_csv(self.candles_file)
+                self.candles = df.to_dict("records")
+                print(f"✅ Loaded {len(self.candles)} candles from {self.candles_file}")
+            except Exception as e:
+                print(f"⚠️  Could not load candles file: {e}")
+                print("   Using candles extracted from log instead.")
+    
+    def run_analysis(self) -> Dict[str, Any]:
+        """
+        Run complete post-replay analysis.
+        
+        Returns:
+            Dictionary with all analysis results
+        """
+        print("\n" + "=" * 70)
+        print("  🔬 NOX ENGINE POST-REPLAY ANALYSIS")
+        print("=" * 70)
+        
+        # Load data
+        self.load_data()
+        
+        # Initialize evaluator
+        self.outcome_evaluator = OutcomeEvaluator(
+            candles=self.candles,
+            min_rr=self.min_rr
+        )
+        
+        # STEP 1: Evaluate allowed trades
+        print(f"\n📊 Evaluating allowed trades...")
+        self.allowed_results = self.outcome_evaluator.evaluate_all_trades(self.decisions)
+        print(f"   Evaluated {len(self.allowed_results)} allowed trades")
+        
+        # STEP 2: Evaluate denied trades (for denial accuracy)
+        print(f"\n📊 Simulating denied trades...")
+        self.denied_results = self.outcome_evaluator.evaluate_denied_trades(self.decisions)
+        print(f"   Simulated {len(self.denied_results)} denied trades")
+        
+        # STEP 3: Model performance analysis
+        print(f"\n📊 Analyzing model performance...")
+        self.model_analyzer = ModelPerformanceAnalyzer()
+        self.model_analyzer.analyze(self.allowed_results)
+        
+        # STEP 4: Denial accuracy analysis
+        print(f"\n📊 Calculating denial accuracy...")
+        self.denial_analyzer = DenialAccuracyEvaluator()
+        self.denial_analyzer.analyze(self.denied_results, self.decisions)
+        
+        # Compile results
+        results = {
+            "timestamp": datetime.now().isoformat(),
+            "log_file": self.log_file,
+            "total_candles": len(self.candles),
+            "total_decisions": len(self.decisions),
+            "allowed_trades": len(self.allowed_results),
+            "denied_trades": len(self.denied_results),
+            "model_performance": self.model_analyzer.get_summary(),
+            "denial_accuracy": self.denial_analyzer.get_summary()
+        }
+        
+        return results
+    
+    def print_full_report(self):
+        """Print comprehensive analysis report"""
+        if not self.model_analyzer or not self.denial_analyzer:
+            print("Run analysis first with run_analysis()")
+            return
+        
+        # Model performance report
+        self.model_analyzer.print_report()
+        
+        # Denial accuracy report
+        self.denial_analyzer.print_report()
+        
+        # Summary
+        self._print_final_summary()
+    
+    def _print_final_summary(self):
+        """Print final summary with key takeaways"""
+        print("\n" + "=" * 70)
+        print("  🏁 FINAL SUMMARY")
+        print("=" * 70)
+        
+        # Key metrics
+        overall = self.model_analyzer.overall_stats if self.model_analyzer else None
+        denial = self.denial_analyzer.stats if self.denial_analyzer else None
+        
+        if overall and denial:
+            print(f"\n  📈 ALLOWED TRADES:")
+            print(f"     Count: {overall.trades}")
+            print(f"     Win Rate: {overall.winrate}%")
+            print(f"     Avg R: {overall.avg_r}")
+            print(f"     Expectancy: {overall.expectancy} R/trade")
+            
+            print(f"\n  🚫 DENIED TRADES:")
+            print(f"     Count: {denial.total_denied}")
+            print(f"     Denial Accuracy: {denial.denial_accuracy}%")
+            print(f"     R Saved: {denial.saved_r}R")
+            
+            # Overall assessment
+            print(f"\n  🎯 ENGINE QUALITY ASSESSMENT:")
+            
+            # Calculate combined score
+            quality_score = 0
+            reasons = []
+            
+            if overall.expectancy > 0.5:
+                quality_score += 30
+                reasons.append("✅ Positive expectancy (>0.5R)")
+            elif overall.expectancy > 0:
+                quality_score += 15
+                reasons.append("⚠️ Marginal expectancy")
+            else:
+                reasons.append("❌ Negative expectancy")
+            
+            if overall.avg_r >= 2.0:
+                quality_score += 25
+                reasons.append("✅ Good avg R (≥2.0)")
+            elif overall.avg_r >= 1.5:
+                quality_score += 15
+                reasons.append("⚠️ Moderate avg R")
+            else:
+                reasons.append("❌ Low avg R")
+            
+            if denial.denial_accuracy >= 70:
+                quality_score += 25
+                reasons.append("✅ Excellent denial accuracy (≥70%)")
+            elif denial.denial_accuracy >= 60:
+                quality_score += 15
+                reasons.append("⚠️ Good denial accuracy")
+            else:
+                reasons.append("❌ Poor denial accuracy")
+            
+            # Fat tails bonus
+            if overall.r_distribution:
+                big_wins = (
+                    overall.r_distribution.get("3-5R", 0) +
+                    overall.r_distribution.get("5R+", 0)
+                )
+                if overall.wins > 0 and big_wins / overall.wins >= 0.2:
+                    quality_score += 20
+                    reasons.append("✅ Good fat tails (≥20% big wins)")
+            
+            # Print assessment
+            for reason in reasons:
+                print(f"     {reason}")
+            
+            # Final grade
+            print(f"\n  📊 QUALITY SCORE: {quality_score}/100")
+            
+            if quality_score >= 80:
+                print("     🏆 INSTITUTIONAL GRADE")
+            elif quality_score >= 60:
+                print("     ✅ GOOD SYSTEM")
+            elif quality_score >= 40:
+                print("     ⚠️ NEEDS REFINEMENT")
+            else:
+                print("     ❌ MAJOR ISSUES")
+        
+        print("\n" + "=" * 70)
+        print("  NOX Engine keeps you: clean | honest | scalable")
+        print("=" * 70)
+    
+    def export_results(self, output_file: str = "analysis_results.json"):
+        """Export analysis results to JSON"""
+        results = {
+            "timestamp": datetime.now().isoformat(),
+            "model_performance": self.model_analyzer.get_summary() if self.model_analyzer else {},
+            "denial_accuracy": self.denial_analyzer.get_summary() if self.denial_analyzer else {},
+            "allowed_trades": [
+                {
+                    "entry_timestamp": r.entry_timestamp,
+                    "direction": r.direction,
+                    "model": r.model,
+                    "entry_price": r.entry_price,
+                    "stop_loss": r.stop_loss,
+                    "risk": r.risk,
+                    "outcome": r.outcome,
+                    "max_r": r.max_r,
+                    "actual_r": r.actual_r,
+                    "exit_reason": r.exit_reason
+                }
+                for r in self.allowed_results
+            ],
+            "denied_trades": [
+                {
+                    "entry_timestamp": r.entry_timestamp,
+                    "direction": r.direction,
+                    "model": r.model,
+                    "outcome": r.outcome,
+                    "max_r": r.max_r
+                }
+                for r in self.denied_results
+            ]
+        }
+        
+        with open(output_file, "w") as f:
+            json.dump(results, f, indent=2)
+        
+        print(f"\n✅ Exported results to {output_file}")
+
+
+def main():
+    """Main entry point for command-line usage"""
+    parser = argparse.ArgumentParser(
+        description="NOX Engine Post-Replay Analysis"
+    )
+    parser.add_argument(
+        "--log", "-l",
+        default="nox_log.json",
+        help="Path to nox_log.json (default: nox_log.json)"
+    )
+    parser.add_argument(
+        "--candles", "-c",
+        default=None,
+        help="Path to candles CSV (optional)"
+    )
+    parser.add_argument(
+        "--min-rr",
+        type=float,
+        default=2.0,
+        help="Minimum Risk:Reward ratio (default: 2.0)"
+    )
+    parser.add_argument(
+        "--export", "-e",
+        action="store_true",
+        help="Export results to JSON"
+    )
+    parser.add_argument(
+        "--output", "-o",
+        default="analysis_results.json",
+        help="Output file for export (default: analysis_results.json)"
+    )
+    
+    args = parser.parse_args()
+    
+    # Run analysis
+    analyzer = NOXAnalyzer(
+        log_file=args.log,
+        candles_file=args.candles,
+        min_rr=args.min_rr
+    )
+    
+    try:
+        analyzer.run_analysis()
+        analyzer.print_full_report()
+        
+        if args.export:
+            analyzer.export_results(args.output)
+    
+    except FileNotFoundError as e:
+        print(f"\n❌ Error: {e}")
+        print("   Make sure to run a replay first (python main.py)")
+    except ValueError as e:
+        print(f"\n❌ Error: {e}")
+    except Exception as e:
+        print(f"\n❌ Unexpected error: {e}")
+        raise
+
+
+if __name__ == "__main__":
+    main()

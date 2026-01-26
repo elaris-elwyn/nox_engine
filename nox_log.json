@@ -238,7 +238,7 @@
       "open": 25608.7109375,
       "high": 25610.4453125,
       "low": 25537.8671875,
-      "close": 25562.271484375
+      "close": 25562.310546875
     },
     "time": {
       "session": "NY",
@@ -263,7 +263,7 @@
     "displacement": {
       "is_displacement": true,
       "direction": "bearish",
-      "body_ratio": 0.6398546824542519,
+      "body_ratio": 0.6393164693218515,
       "has_fvg": false,
       "reason": "Displacement confirmed"
     },
@@ -4606,7 +4606,7 @@
     "candle_index": 75,
     "price": {
       "open": 25228.88671875,
-      "high": 25244.12109375,
+      "high": 25236.0859375,
       "low": 25211.779296875,
       "close": 25211.779296875
     },
@@ -4799,7 +4799,7 @@
       "permission": false
     },
     "liquidity": {
-      "EQH": 25244.12109375,
+      "EQH": 25236.0859375,
       "EQL": 25133.662109375
     },
     "structure": {
@@ -8514,7 +8514,7 @@
     "candle_index": 137,
     "price": {
       "open": 24817.78125,
-      "high": 24879.44140625,
+      "high": 24880.982421875,
       "low": 24788.068359375,
       "close": 24788.068359375
     },
@@ -8540,7 +8540,7 @@
     },
     "displacement": {
       "is_displacement": false,
-      "reason": "Weak body (32.5% < 50%)"
+      "reason": "Weak body (32.0% < 50%)"
     },
     "fsm": {
       "state": "DISPLACEMENT_CONFIRMED",
@@ -8771,7 +8771,7 @@
       "permission": false
     },
     "liquidity": {
-      "EQH": 24879.44140625,
+      "EQH": 24880.982421875,
       "EQL": 24751.3671875
     },
     "structure": {
@@ -9742,7 +9742,7 @@
       "open": 25025.62109375,
       "high": 25079.0625,
       "low": 24937.453125,
-      "close": 24954.787109375
+      "close": 24956.251953125
     },
     "time": {
       "session": "NY",
@@ -9765,11 +9765,8 @@
       "pd_array_direction": "bearish"
     },
     "displacement": {
-      "is_displacement": true,
-      "direction": "bearish",
-      "body_ratio": 0.5002068851373718,
-      "has_fvg": true,
-      "reason": "Displacement confirmed"
+      "is_displacement": false,
+      "reason": "Weak body (49.0% < 50%)"
     },
     "fsm": {
       "state": "TIME_ACTIVE",
@@ -9808,7 +9805,7 @@
     "timestamp": "2025-12-18T14:45:00+00:00",
     "candle_index": 158,
     "price": {
-      "open": 24961.96875,
+      "open": 24967.109375,
       "high": 25040.314453125,
       "low": 24921.451171875,
       "close": 25026.29296875
@@ -9834,11 +9831,8 @@
       "pd_array_direction": "bearish"
     },
     "displacement": {
-      "is_displacement": true,
-      "direction": "bullish",
-      "body_ratio": 0.5411613920930691,
-      "has_fvg": true,
-      "reason": "Displacement confirmed"
+      "is_displacement": false,
+      "reason": "Weak body (49.8% < 50%)"
     },
     "fsm": {
       "state": "LIQUIDITY_TARGETED",
@@ -11514,8 +11508,8 @@
     "price": {
       "open": 25327.556640625,
       "high": 25353.83984375,
-      "low": 25290.7734375,
-      "close": 25294.294921875
+      "low": 25290.603515625,
+      "close": 25290.994140625
     },
     "time": {
       "session": "NY",
@@ -11540,7 +11534,7 @@
     "displacement": {
       "is_displacement": true,
       "direction": "bearish",
-      "body_ratio": 0.5274078662124497,
+      "body_ratio": 0.5781882200327393,
       "has_fvg": true,
       "reason": "Displacement confirmed"
     },
@@ -13383,7 +13377,7 @@
     "timestamp": "2025-12-22T16:00:00+00:00",
     "candle_index": 215,
     "price": {
-      "open": 25444.359375,
+      "open": 25444.728515625,
       "high": 25473.607421875,
       "low": 25442.615234375,
       "close": 25473.193359375
@@ -14943,9 +14937,9 @@
     "timestamp": "2025-12-23T15:45:00+00:00",
     "candle_index": 240,
     "price": {
-      "open": 25482.99609375,
+      "open": 25483.36328125,
       "high": 25507.76171875,
-      "low": 25476.369140625,
+      "low": 25476.4140625,
       "close": 25502.923828125
     },
     "time": {
@@ -14971,7 +14965,7 @@
     "displacement": {
       "is_displacement": true,
       "direction": "bullish",
-      "body_ratio": 0.6347912648541032,
+      "body_ratio": 0.6239875389408099,
       "has_fvg": true,
       "reason": "Displacement confirmed"
     },
@@ -15202,7 +15196,7 @@
     },
     "liquidity": {
       "EQH": 25541.943359375,
-      "EQL": 25476.369140625
+      "EQL": 25476.4140625
     },
     "structure": {
       "event": "BOS_UP",
@@ -17631,7 +17625,7 @@
     "price": {
       "open": 25666.953125,
       "high": 25675.82421875,
-      "low": 25665.435546875,
+      "low": 25663.416015625,
       "close": 25672.556640625
     },
     "time": {
@@ -17656,7 +17650,7 @@
     },
     "displacement": {
       "is_displacement": false,
-      "reason": "Small range vs ATR"
+      "reason": "Weak body (45.2% < 50%)"
     },
     "fsm": {
       "state": "IDLE",
@@ -17834,7 +17828,7 @@
       "fvg_count": 66,
       "ob_count": 53,
       "price_in_pd_array": true,
-      "pd_array_type": "SIBI",
+      "pd_array_type": "BEARISH_OB",
       "pd_array_direction": "bearish"
     },
     "displacement": {
@@ -18180,7 +18174,7 @@
     "price": {
       "open": 25658.537109375,
       "high": 25675.14453125,
-      "low": 25656.98046875,
+      "low": 25656.62890625,
       "close": 25675.078125
     },
     "time": {
@@ -18434,7 +18428,7 @@
     },
     "liquidity": {
       "EQH": 25684.0,
-      "EQL": 25656.98046875
+      "EQL": 25656.62890625
     },
     "structure": {
       "event": "BOS_UP",
@@ -18552,7 +18546,7 @@
     "price": {
       "open": 25657.0859375,
       "high": 25660.09375,
-      "low": 25652.7421875,
+      "low": 25652.720703125,
       "close": 25657.0703125
     },
     "time": {
@@ -18562,7 +18556,7 @@
     },
     "liquidity": {
       "EQH": 25677.080078125,
-      "EQL": 25652.7421875
+      "EQL": 25652.720703125
     },
     "structure": {
       "event": null,
@@ -18623,7 +18617,7 @@
     },
     "liquidity": {
       "EQH": 25677.080078125,
-      "EQL": 25652.7421875
+      "EQL": 25652.720703125
     },
     "structure": {
       "event": "BOS_UP",
@@ -18738,7 +18732,7 @@
     "price": {
       "open": 25462.26171875,
       "high": 25597.943359375,
-      "low": 25451.09375,
+      "low": 25449.13671875,
       "close": 25573.912109375
     },
     "time": {
@@ -18748,7 +18742,7 @@
     },
     "liquidity": {
       "EQH": 25674.046875,
-      "EQL": 25451.09375
+      "EQL": 25449.13671875
     },
     "structure": {
       "event": "BOS_DOWN",
@@ -18764,7 +18758,7 @@
     "displacement": {
       "is_displacement": true,
       "direction": "bullish",
-      "body_ratio": 0.7603043079255722,
+      "body_ratio": 0.7503051621625169,
       "has_fvg": true,
       "reason": "Displacement confirmed"
     },
@@ -18817,7 +18811,7 @@
     },
     "liquidity": {
       "EQH": 25661.6171875,
-      "EQL": 25451.09375
+      "EQL": 25449.13671875
     },
     "structure": {
       "event": null,
@@ -18881,7 +18875,7 @@
     },
     "liquidity": {
       "EQH": 25661.6171875,
-      "EQL": 25451.09375
+      "EQL": 25449.13671875
     },
     "structure": {
       "event": "BOS_DOWN",
@@ -18950,7 +18944,7 @@
     },
     "liquidity": {
       "EQH": 25660.654296875,
-      "EQL": 25451.09375
+      "EQL": 25449.13671875
     },
     "structure": {
       "event": "BOS_UP",
@@ -19019,7 +19013,7 @@
     },
     "liquidity": {
       "EQH": 25597.943359375,
-      "EQL": 25451.09375
+      "EQL": 25449.13671875
     },
     "structure": {
       "event": "BOS_UP",
@@ -25267,7 +25261,7 @@
     "candle_index": 405,
     "price": {
       "open": 25465.5078125,
-      "high": 25469.818359375,
+      "high": 25467.5390625,
       "low": 25357.994140625,
       "close": 25421.54296875
     },
@@ -25277,7 +25271,7 @@
       "permission": true
     },
     "liquidity": {
-      "EQH": 25469.818359375,
+      "EQH": 25467.5390625,
       "EQL": 25184.81640625
     },
     "structure": {
@@ -25293,7 +25287,7 @@
     },
     "displacement": {
       "is_displacement": false,
-      "reason": "Weak body (39.3% < 50%)"
+      "reason": "Weak body (40.1% < 50%)"
     },
     "fsm": {
       "state": "TIME_ACTIVE",
@@ -25343,7 +25337,7 @@
       "permission": true
     },
     "liquidity": {
-      "EQH": 25469.818359375,
+      "EQH": 25467.5390625,
       "EQL": 25184.81640625
     },
     "structure": {
@@ -25404,7 +25398,7 @@
       "permission": true
     },
     "liquidity": {
-      "EQH": 25469.818359375,
+      "EQH": 25467.5390625,
       "EQL": 25184.81640625
     },
     "structure": {
@@ -26886,10 +26880,10 @@
     "timestamp": "2026-01-06T14:30:00+00:00",
     "candle_index": 431,
     "price": {
-      "open": 25487.5859375,
+      "open": 25488.0859375,
       "high": 25492.115234375,
-      "low": 25431.001953125,
-      "close": 25450.9921875
+      "low": 25432.654296875,
+      "close": 25437.28515625
     },
     "time": {
       "session": "NY",
@@ -26914,7 +26908,7 @@
     "displacement": {
       "is_displacement": true,
       "direction": "bearish",
-      "body_ratio": 0.5987855544902525,
+      "body_ratio": 0.8543555380370517,
       "has_fvg": true,
       "reason": "Displacement confirmed"
     },
@@ -26955,9 +26949,9 @@
     "timestamp": "2026-01-06T14:45:00+00:00",
     "candle_index": 432,
     "price": {
-      "open": 25501.65234375,
+      "open": 25512.763671875,
       "high": 25577.53125,
-      "low": 25501.65234375,
+      "low": 25509.716796875,
       "close": 25568.64453125
     },
     "time": {
@@ -26983,7 +26977,7 @@
     "displacement": {
       "is_displacement": true,
       "direction": "bullish",
-      "body_ratio": 0.8828828828828829,
+      "body_ratio": 0.8240258057083609,
       "has_fvg": true,
       "reason": "Displacement confirmed"
     },
@@ -27158,7 +27152,7 @@
     },
     "liquidity": {
       "EQH": 25592.10546875,
-      "EQL": 25431.001953125
+      "EQL": 25432.654296875
     },
     "structure": {
       "event": null,
@@ -27337,7 +27331,7 @@
     "price": {
       "open": 25498.521484375,
       "high": 25521.099609375,
-      "low": 25483.84765625,
+      "low": 25489.076171875,
       "close": 25497.5078125
     },
     "time": {
@@ -27362,7 +27356,7 @@
     },
     "displacement": {
       "is_displacement": false,
-      "reason": "Weak body (2.7% < 50%)"
+      "reason": "Weak body (3.2% < 50%)"
     },
     "fsm": {
       "state": "STRUCTURE_SHIFT",
@@ -27411,7 +27405,7 @@
       "EQL": 25465.71484375
     },
     "structure": {
-      "event": null,
+      "event": "BOS_DOWN",
       "bias": "bearish"
     },
     "pd_array": {
@@ -27436,8 +27430,8 @@
       "conditions_checked": []
     },
     "confidence": {
-      "base_score": 45,
-      "base_grade": "C",
+      "base_score": 70,
+      "base_grade": "B",
       "decay_score": 55,
       "decay_grade": "B",
       "delay_candles": 3,
@@ -27451,7 +27445,7 @@
       "reason": "Late entry - reduced confidence"
     },
     "decision": "NO_TRADE",
-    "decision_reason": "Waiting (base: C)"
+    "decision_reason": "Waiting (base: B)"
   },
   {
     "timestamp": "2026-01-06T16:45:00+00:00",
@@ -28574,7 +28568,7 @@
     "price": {
       "open": 25678.91796875,
       "high": 25700.26171875,
-      "low": 25666.34375,
+      "low": 25666.54296875,
       "close": 25672.8828125
     },
     "time": {
@@ -28599,7 +28593,7 @@
     },
     "displacement": {
       "is_displacement": false,
-      "reason": "Weak body (17.8% < 50%)"
+      "reason": "Weak body (17.9% < 50%)"
     },
     "fsm": {
       "state": "LIQUIDITY_TARGETED",
@@ -28881,9 +28875,9 @@
     "candle_index": 463,
     "price": {
       "open": 25725.759765625,
-      "high": 25744.61328125,
+      "high": 25745.3046875,
       "low": 25725.759765625,
-      "close": 25741.1796875
+      "close": 25741.099609375
     },
     "time": {
       "session": "NY",
@@ -28891,7 +28885,7 @@
       "permission": false
     },
     "liquidity": {
-      "EQH": 25744.61328125,
+      "EQH": 25745.3046875,
       "EQL": 25635.8671875
     },
     "structure": {
@@ -28941,10 +28935,10 @@
     "timestamp": "2026-01-07T16:15:00+00:00",
     "candle_index": 464,
     "price": {
-      "open": 25741.275390625,
-      "high": 25746.36328125,
-      "low": 25701.263671875,
-      "close": 25711.2265625
+      "open": 25739.669921875,
+      "high": 25745.4375,
+      "low": 25702.05859375,
+      "close": 25712.455078125
     },
     "time": {
       "session": "NY",
@@ -28952,7 +28946,7 @@
       "permission": false
     },
     "liquidity": {
-      "EQH": 25746.36328125,
+      "EQH": 25745.4375,
       "EQL": 25641.529296875
     },
     "structure": {
@@ -28969,7 +28963,7 @@
     "displacement": {
       "is_displacement": true,
       "direction": "bearish",
-      "body_ratio": 0.6662769044216361,
+      "body_ratio": 0.6273750562809546,
       "has_fvg": true,
       "reason": "Displacement confirmed"
     },
@@ -29005,10 +28999,10 @@
     "timestamp": "2026-01-07T16:30:00+00:00",
     "candle_index": 465,
     "price": {
-      "open": 25716.67578125,
-      "high": 25762.953125,
-      "low": 25712.8984375,
-      "close": 25760.693359375
+      "open": 25716.98828125,
+      "high": 25761.513671875,
+      "low": 25711.962890625,
+      "close": 25760.50390625
     },
     "time": {
       "session": "NY",
@@ -29016,7 +29010,7 @@
       "permission": false
     },
     "liquidity": {
-      "EQH": 25762.953125,
+      "EQH": 25761.513671875,
       "EQL": 25641.529296875
     },
     "structure": {
@@ -29033,7 +29027,7 @@
     "displacement": {
       "is_displacement": true,
       "direction": "bullish",
-      "body_ratio": 0.8793897299828313,
+      "body_ratio": 0.8782026014978321,
       "has_fvg": true,
       "reason": "Displacement confirmed"
     },
@@ -29069,10 +29063,10 @@
     "timestamp": "2026-01-07T16:45:00+00:00",
     "candle_index": 466,
     "price": {
-      "open": 25759.716796875,
-      "high": 25787.322265625,
-      "low": 25758.478515625,
-      "close": 25784.8046875
+      "open": 25759.84375,
+      "high": 25788.1953125,
+      "low": 25758.6640625,
+      "close": 25784.568359375
     },
     "time": {
       "session": "NY",
@@ -29080,7 +29074,7 @@
       "permission": false
     },
     "liquidity": {
-      "EQH": 25787.322265625,
+      "EQH": 25788.1953125,
       "EQL": 25674.32421875
     },
     "structure": {
@@ -29130,7 +29124,7 @@
     "timestamp": "2026-01-07T17:00:00+00:00",
     "candle_index": 467,
     "price": {
-      "open": 25784.759765625,
+      "open": 25784.302734375,
       "high": 25805.994140625,
       "low": 25783.390625,
       "close": 25794.2578125
@@ -29142,7 +29136,7 @@
     },
     "liquidity": {
       "EQH": 25805.994140625,
-      "EQL": 25701.263671875
+      "EQL": 25702.05859375
     },
     "structure": {
       "event": "BOS_UP",
@@ -29157,7 +29151,7 @@
     },
     "displacement": {
       "is_displacement": false,
-      "reason": "Weak body (42.0% < 50%)"
+      "reason": "Weak body (44.0% < 50%)"
     },
     "fsm": {
       "state": "DISPLACEMENT_CONFIRMED",
@@ -29192,9 +29186,9 @@
     "candle_index": 468,
     "price": {
       "open": 25794.365234375,
-      "high": 25806.005859375,
+      "high": 25806.06640625,
       "low": 25788.96484375,
-      "close": 25802.24609375
+      "close": 25802.21484375
     },
     "time": {
       "session": "NY",
@@ -29202,8 +29196,8 @@
       "permission": false
     },
     "liquidity": {
-      "EQH": 25806.005859375,
-      "EQL": 25701.263671875
+      "EQH": 25806.06640625,
+      "EQL": 25702.05859375
     },
     "structure": {
       "event": null,
@@ -29218,7 +29212,7 @@
     },
     "displacement": {
       "is_displacement": false,
-      "reason": "Weak body (46.2% < 50%)"
+      "reason": "Weak body (45.9% < 50%)"
     },
     "fsm": {
       "state": "IDLE",
@@ -29252,9 +29246,9 @@
     "timestamp": "2026-01-07T17:30:00+00:00",
     "candle_index": 469,
     "price": {
-      "open": 25802.63671875,
-      "high": 25812.619140625,
-      "low": 25793.923828125,
+      "open": 25802.474609375,
+      "high": 25812.67578125,
+      "low": 25793.771484375,
       "close": 25809.95703125
     },
     "time": {
@@ -29263,8 +29257,8 @@
       "permission": false
     },
     "liquidity": {
-      "EQH": 25812.619140625,
-      "EQL": 25712.8984375
+      "EQH": 25812.67578125,
+      "EQL": 25711.962890625
     },
     "structure": {
       "event": "BOS_UP",
@@ -29279,7 +29273,7 @@
     },
     "displacement": {
       "is_displacement": false,
-      "reason": "Weak body (39.2% < 50%)"
+      "reason": "Weak body (39.6% < 50%)"
     },
     "fsm": {
       "state": "IDLE",
@@ -29313,10 +29307,10 @@
     "timestamp": "2026-01-07T17:45:00+00:00",
     "candle_index": 470,
     "price": {
-      "open": 25809.630859375,
-      "high": 25810.892578125,
-      "low": 25782.8203125,
-      "close": 25789.240234375
+      "open": 25809.75390625,
+      "high": 25811.208984375,
+      "low": 25782.939453125,
+      "close": 25789.5390625
     },
     "time": {
       "session": "NY",
@@ -29324,8 +29318,8 @@
       "permission": false
     },
     "liquidity": {
-      "EQH": 25812.619140625,
-      "EQL": 25758.478515625
+      "EQH": 25812.67578125,
+      "EQL": 25758.6640625
     },
     "structure": {
       "event": "BOS_DOWN",
@@ -29374,10 +29368,10 @@
     "timestamp": "2026-01-07T18:00:00+00:00",
     "candle_index": 471,
     "price": {
-      "open": 25788.87890625,
-      "high": 25790.958984375,
-      "low": 25769.7578125,
-      "close": 25781.65234375
+      "open": 25789.48046875,
+      "high": 25791.283203125,
+      "low": 25770.443359375,
+      "close": 25781.767578125
     },
     "time": {
       "session": "NY",
@@ -29385,8 +29379,8 @@
       "permission": false
     },
     "liquidity": {
-      "EQH": 25812.619140625,
-      "EQL": 25769.7578125
+      "EQH": 25812.67578125,
+      "EQL": 25770.443359375
     },
     "structure": {
       "event": "BOS_DOWN",
@@ -29401,7 +29395,7 @@
     },
     "displacement": {
       "is_displacement": false,
-      "reason": "Weak body (34.1% < 50%)"
+      "reason": "Weak body (37.0% < 50%)"
     },
     "fsm": {
       "state": "IDLE",
@@ -29435,10 +29429,10 @@
     "timestamp": "2026-01-07T18:15:00+00:00",
     "candle_index": 472,
     "price": {
-      "open": 25781.283203125,
-      "high": 25781.283203125,
-      "low": 25749.423828125,
-      "close": 25752.251953125
+      "open": 25780.876953125,
+      "high": 25780.876953125,
+      "low": 25750.509765625,
+      "close": 25752.55078125
     },
     "time": {
       "session": null,
@@ -29446,8 +29440,8 @@
       "permission": false
     },
     "liquidity": {
-      "EQH": 25812.619140625,
-      "EQL": 25749.423828125
+      "EQH": 25812.67578125,
+      "EQL": 25750.509765625
     },
     "structure": {
       "event": "BOS_DOWN",
@@ -29501,10 +29495,10 @@
     "timestamp": "2026-01-07T18:30:00+00:00",
     "candle_index": 473,
     "price": {
-      "open": 25753.798828125,
-      "high": 25790.373046875,
-      "low": 25753.169921875,
-      "close": 25789.361328125
+      "open": 25752.505859375,
+      "high": 25790.736328125,
+      "low": 25752.505859375,
+      "close": 25789.2734375
     },
     "time": {
       "session": null,
@@ -29512,8 +29506,8 @@
       "permission": false
     },
     "liquidity": {
-      "EQH": 25812.619140625,
-      "EQL": 25749.423828125
+      "EQH": 25812.67578125,
+      "EQL": 25750.509765625
     },
     "structure": {
       "event": "BOS_UP",
@@ -29529,7 +29523,7 @@
     "displacement": {
       "is_displacement": true,
       "direction": "bullish",
-      "body_ratio": 0.9559008819823603,
+      "body_ratio": 0.9617349545315214,
       "has_fvg": true,
       "reason": "Displacement confirmed"
     },
@@ -29565,9 +29559,9 @@
     "timestamp": "2026-01-07T18:45:00+00:00",
     "candle_index": 474,
     "price": {
-      "open": 25788.19140625,
-      "high": 25796.73828125,
-      "low": 25769.84765625,
+      "open": 25787.44921875,
+      "high": 25796.849609375,
+      "low": 25770.091796875,
       "close": 25773.70703125
     },
     "time": {
@@ -29576,8 +29570,8 @@
       "permission": false
     },
     "liquidity": {
-      "EQH": 25810.892578125,
-      "EQL": 25749.423828125
+      "EQH": 25811.208984375,
+      "EQL": 25750.509765625
     },
     "structure": {
       "event": null,
@@ -29626,10 +29620,10 @@
     "timestamp": "2026-01-07T19:00:00+00:00",
     "candle_index": 475,
     "price": {
-      "open": 25773.33203125,
-      "high": 25775.27734375,
-      "low": 25723.53125,
-      "close": 25736.25390625
+      "open": 25773.224609375,
+      "high": 25775.705078125,
+      "low": 25723.3125,
+      "close": 25736.015625
     },
     "time": {
       "session": null,
@@ -29637,8 +29631,8 @@
       "permission": false
     },
     "liquidity": {
-      "EQH": 25796.73828125,
-      "EQL": 25723.53125
+      "EQH": 25796.849609375,
+      "EQL": 25723.3125
     },
     "structure": {
       "event": "BOS_DOWN",
@@ -29654,7 +29648,7 @@
     "displacement": {
       "is_displacement": true,
       "direction": "bearish",
-      "body_ratio": 0.7165395938703103,
+      "body_ratio": 0.7101957129543336,
       "has_fvg": true,
       "reason": "Displacement confirmed"
     },
@@ -29690,10 +29684,10 @@
     "timestamp": "2026-01-07T19:15:00+00:00",
     "candle_index": 476,
     "price": {
-      "open": 25737.384765625,
-      "high": 25739.40234375,
-      "low": 25713.140625,
-      "close": 25721.138671875
+      "open": 25737.251953125,
+      "high": 25739.755859375,
+      "low": 25713.14453125,
+      "close": 25720.84765625
     },
     "time": {
       "session": null,
@@ -29701,8 +29695,8 @@
       "permission": false
     },
     "liquidity": {
-      "EQH": 25796.73828125,
-      "EQL": 25713.140625
+      "EQH": 25796.849609375,
+      "EQL": 25713.14453125
     },
     "structure": {
       "event": "BOS_DOWN",
@@ -29756,10 +29750,10 @@
     "timestamp": "2026-01-07T19:30:00+00:00",
     "candle_index": 477,
     "price": {
-      "open": 25721.099609375,
-      "high": 25739.193359375,
-      "low": 25716.037109375,
-      "close": 25735.744140625
+      "open": 25721.060546875,
+      "high": 25739.126953125,
+      "low": 25716.072265625,
+      "close": 25735.59375
     },
     "time": {
       "session": null,
@@ -29767,8 +29761,8 @@
       "permission": false
     },
     "liquidity": {
-      "EQH": 25796.73828125,
-      "EQL": 25713.140625
+      "EQH": 25796.849609375,
+      "EQL": 25713.14453125
     },
     "structure": {
       "event": null,
@@ -29817,10 +29811,10 @@
     "timestamp": "2026-01-07T19:45:00+00:00",
     "candle_index": 478,
     "price": {
-      "open": 25736.064453125,
-      "high": 25737.68359375,
-      "low": 25722.0625,
-      "close": 25724.044921875
+      "open": 25736.201171875,
+      "high": 25737.466796875,
+      "low": 25722.71875,
+      "close": 25723.953125
     },
     "time": {
       "session": null,
@@ -29828,8 +29822,8 @@
       "permission": false
     },
     "liquidity": {
-      "EQH": 25796.73828125,
-      "EQL": 25713.140625
+      "EQH": 25796.849609375,
+      "EQL": 25713.14453125
     },
     "structure": {
       "event": null,
@@ -29878,10 +29872,10 @@
     "timestamp": "2026-01-07T20:00:00+00:00",
     "candle_index": 479,
     "price": {
-      "open": 25724.201171875,
-      "high": 25732.28515625,
-      "low": 25688.248046875,
-      "close": 25690.939453125
+      "open": 25724.8359375,
+      "high": 25732.453125,
+      "low": 25687.533203125,
+      "close": 25691.669921875
     },
     "time": {
       "session": null,
@@ -29889,8 +29883,8 @@
       "permission": false
     },
     "liquidity": {
-      "EQH": 25775.27734375,
-      "EQL": 25688.248046875
+      "EQH": 25775.705078125,
+      "EQL": 25687.533203125
     },
     "structure": {
       "event": "BOS_DOWN",
@@ -29906,7 +29900,7 @@
     "displacement": {
       "is_displacement": true,
       "direction": "bearish",
-      "body_ratio": 0.755311127866235,
+      "body_ratio": 0.738336449410844,
       "has_fvg": true,
       "reason": "Displacement confirmed"
     },
@@ -29942,10 +29936,10 @@
     "timestamp": "2026-01-07T20:15:00+00:00",
     "candle_index": 480,
     "price": {
-      "open": 25689.822265625,
-      "high": 25705.01953125,
-      "low": 25674.822265625,
-      "close": 25679.673828125
+      "open": 25690.138671875,
+      "high": 25704.953125,
+      "low": 25674.865234375,
+      "close": 25679.34375
     },
     "time": {
       "session": null,
@@ -29953,8 +29947,8 @@
       "permission": false
     },
     "liquidity": {
-      "EQH": 25739.40234375,
-      "EQL": 25674.822265625
+      "EQH": 25739.755859375,
+      "EQL": 25674.865234375
     },
     "structure": {
       "event": "BOS_DOWN",
@@ -29969,7 +29963,7 @@
     },
     "displacement": {
       "is_displacement": false,
-      "reason": "Weak body (33.6% < 50%)"
+      "reason": "Weak body (35.9% < 50%)"
     },
     "fsm": {
       "state": "IDLE",
@@ -30003,10 +29997,10 @@
     "timestamp": "2026-01-07T20:30:00+00:00",
     "candle_index": 481,
     "price": {
-      "open": 25680.365234375,
-      "high": 25680.365234375,
-      "low": 25640.265625,
-      "close": 25656.396484375
+      "open": 25678.888671875,
+      "high": 25680.49609375,
+      "low": 25639.802734375,
+      "close": 25656.1328125
     },
     "time": {
       "session": null,
@@ -30014,8 +30008,8 @@
       "permission": false
     },
     "liquidity": {
-      "EQH": 25739.193359375,
-      "EQL": 25640.265625
+      "EQH": 25739.126953125,
+      "EQL": 25639.802734375
     },
     "structure": {
       "event": "BOS_DOWN",
@@ -30031,7 +30025,7 @@
     "displacement": {
       "is_displacement": true,
       "direction": "bearish",
-      "body_ratio": 0.5977302615556963,
+      "body_ratio": 0.5592032637389008,
       "has_fvg": true,
       "reason": "Displacement confirmed"
     },
@@ -30067,10 +30061,10 @@
     "timestamp": "2026-01-07T20:45:00+00:00",
     "candle_index": 482,
     "price": {
-      "open": 25655.751953125,
-      "high": 25666.29296875,
-      "low": 25641.013671875,
-      "close": 25654.546875
+      "open": 25655.78125,
+      "high": 25666.283203125,
+      "low": 25640.43359375,
+      "close": 25655.359375
     },
     "time": {
       "session": null,
@@ -30078,8 +30072,8 @@
       "permission": false
     },
     "liquidity": {
-      "EQH": 25737.68359375,
-      "EQL": 25640.265625
+      "EQH": 25737.466796875,
+      "EQL": 25639.802734375
     },
     "structure": {
       "event": null,
@@ -30094,7 +30088,7 @@
     },
     "displacement": {
       "is_displacement": false,
-      "reason": "Weak body (4.8% < 50%)"
+      "reason": "Weak body (1.6% < 50%)"
     },
     "fsm": {
       "state": "IDLE",
@@ -30139,7 +30133,7 @@
       "permission": true
     },
     "liquidity": {
-      "EQH": 25732.28515625,
+      "EQH": 25732.453125,
       "EQL": 25444.923828125
     },
     "structure": {
@@ -30208,7 +30202,7 @@
       "permission": true
     },
     "liquidity": {
-      "EQH": 25705.01953125,
+      "EQH": 25704.953125,
       "EQL": 25427.623046875
     },
     "structure": {
@@ -30274,7 +30268,7 @@
       "permission": true
     },
     "liquidity": {
-      "EQH": 25680.365234375,
+      "EQH": 25680.49609375,
       "EQL": 25401.37109375
     },
     "structure": {
@@ -30343,7 +30337,7 @@
       "permission": true
     },
     "liquidity": {
-      "EQH": 25666.29296875,
+      "EQH": 25666.283203125,
       "EQL": 25401.37109375
     },
     "structure": {
