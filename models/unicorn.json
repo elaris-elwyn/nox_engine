@@ -31,6 +31,17 @@
     "entry_zone": "breaker_fvg_overlap",
     "confirmation_optional": true
   },
+  "nox_engine_constraints": {
+    "requires": [
+      "liquidity_taken",
+      "structure_shift",
+      "breaker_present",
+      "fvg_overlap",
+      "displacement_confirmed",
+      "pd_array_valid"
+    ],
+    "notes": "v2.1 - Added displacement_confirmed and pd_array_valid per model rules"
+  },
   "risk_management": {
     "stop_loss": "beyond_fvg_origin_10_20_ticks",
     "invalidation": "close_beyond_breaker"
@@ -47,6 +58,7 @@
   "notes": [
     "Unicorn does not create bias",
     "Unicorn requires displacement",
-    "Unicorn is invalid without liquidity sweep"
+    "Unicorn is invalid without liquidity sweep",
+    "Entry must be AT the breaker+FVG overlap zone"
   ]
 }

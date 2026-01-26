@@ -398,19 +398,32 @@ def print_metrics_report(metrics: AggregateMetrics):
     print(f"     Wins: {metrics.wins} | Losses: {metrics.losses} | Invalid: {metrics.invalid}")
     print(f"     Win Rate: {metrics.win_rate}%")
     
-    print(f"\n  💰 POINTS ANALYSIS:")
+    print(f"\n  💰 POINTS ANALYSIS (Raw Price Movement):")
     print(f"     Total Points Risked: {metrics.total_points_risked:.2f}")
     print(f"     Total Points Captured: {metrics.total_points_captured:.2f}")
     print(f"     Avg Points Risked: {metrics.avg_points_risked:.4f}")
     print(f"     Avg Points Captured: {metrics.avg_points_captured:.4f}")
     print(f"     Max Points Captured: {metrics.max_points_captured:.4f}")
     
-    print(f"\n  📐 R-MULTIPLE ANALYSIS:")
+    # Calculate R-adjusted P&L (what you'd make with fixed position sizing)
+    r_adjusted_pnl = metrics.total_r * metrics.avg_points_risked
+    
+    print(f"\n  📐 R-MULTIPLE ANALYSIS (Risk-Normalized):")
     print(f"     Total R: {metrics.total_r:.2f}")
     print(f"     Avg R: {metrics.avg_r:.2f}")
     print(f"     Max R: {metrics.max_r:.2f}")
     print(f"     Expectancy: {metrics.expectancy:.2f} R/trade")
     print(f"     Profit Factor: {metrics.profit_factor:.2f}")
+    print(f"     R-Adjusted P&L: {r_adjusted_pnl:.2f} points (if equal risk sizing)")
+    
+    # Explain discrepancy if significant
+    if abs(metrics.total_points_captured - r_adjusted_pnl) > abs(r_adjusted_pnl * 0.1):
+        print(f"\n  ⚠️  POINTS vs R DISCREPANCY:")
+        print(f"     Raw points shows {metrics.total_points_captured:.2f}")
+        print(f"     R-adjusted shows {r_adjusted_pnl:.2f}")
+        print(f"     Reason: Variable position sizes across trades")
+        print(f"     → Use R-multiples for system quality assessment")
+        print(f"     → Use fixed % risk per trade for consistent P&L")
     
     print(f"\n  📈 EXCURSION ANALYSIS:")
     print(f"     Avg MFE: {metrics.avg_mfe:.2f}R")
@@ -427,6 +440,29 @@ def print_metrics_report(metrics: AggregateMetrics):
         for model, data in sorted(metrics.by_model.items()):
             print(f"     {model}: {data['win_rate']:.1f}% WR | {data['avg_r']:.2f} Avg R | {data['total_points']:.2f} pts")
     
+    # Position Sizing Calculator
+    print(f"\n  💵 POSITION SIZING CALCULATOR:")
+    print(f"     (Based on {metrics.total_r:.2f}R total profit)")
+    print(f"     ┌────────────┬────────┬──────────┬─────────────┐")
+    print(f"     │  Account   │ Risk % │  Risk $  │   Profit    │")
+    print(f"     ├────────────┼────────┼──────────┼─────────────┤")
+    
+    scenarios = [
+        (10000, 1.0),
+        (25000, 1.0),
+        (50000, 1.0),
+        (100000, 0.5),
+    ]
+    
+    for account, risk_pct in scenarios:
+        risk_dollars = account * (risk_pct / 100)
+        profit = metrics.total_r * risk_dollars
+        profit_pct = (profit / account) * 100
+        print(f"     │ ${account:>8,} │ {risk_pct:>5.1f}% │ ${risk_dollars:>7,.0f} │ ${profit:>+10,.0f} │")
+    
+    print(f"     └────────────┴────────┴──────────┴─────────────┘")
+    print(f"     Formula: Profit = Total R × Risk $ per trade")
+
     print("\n" + "=" * 70)
 
 

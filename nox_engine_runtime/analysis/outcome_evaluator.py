@@ -432,11 +432,13 @@ class ModelScorer:
             score += 50
             
             # PD array type
-            pd_type = pd_array_data.get("pd_array_type", "")
-            if pd_type in ["OB", "FVG"]:
+            pd_type = pd_array_data.get("type", "")
+            if pd_type in ["BULLISH_OB", "BEARISH_OB", "BISI", "SIBI"]:
                 score += 25
-            elif pd_type in ["BREAKER", "MITIGATION"]:
+            elif pd_type in ["BULLISH_BREAKER", "BEARISH_BREAKER", "REJECTION_BLOCK"]:
                 score += 20
+            elif pd_type == "BPR":
+                score += 15
             else:
                 score += 15
         
@@ -858,9 +860,16 @@ class OutcomeEvaluator:
             elif exit_reason in ["trailing_stop_hit", "breakeven_stop_hit"]:
                 actual_r = abs(exit_price - entry_price) / risk
             else:
+                # Use max_r for end_of_data or other cases
                 actual_r = max_r
+                # FIX: Calculate exit_price based on actual_r to match R-multiple
+                if direction == "bullish":
+                    exit_price = entry_price + (actual_r * risk)
+                else:
+                    exit_price = entry_price - (actual_r * risk)
         else:
             actual_r = -1.0  # Full loss
+            # exit_price stays at current_sl (where stopped out)
         
         # Get exit timestamp
         exit_timestamp = self.candles[exit_idx].get("timestamp", "")

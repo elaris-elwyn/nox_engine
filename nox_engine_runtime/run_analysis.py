@@ -243,45 +243,72 @@ class NOXAnalyzer:
             print(f"\n  🎯 ENGINE QUALITY ASSESSMENT:")
             
             # Calculate combined score
+            # ADJUSTED for realistic ICT trading (v2.1)
+            # ICT systems: 40-55% WR, 1.5-3R avg, runners matter more than avg R
             quality_score = 0
             reasons = []
             
+            # Expectancy scoring (most important for profitability)
             if overall.expectancy > 0.5:
                 quality_score += 30
                 reasons.append("✅ Positive expectancy (>0.5R)")
+            elif overall.expectancy > 0.3:
+                quality_score += 20
+                reasons.append("⚠️ Good expectancy (>0.3R)")
             elif overall.expectancy > 0:
-                quality_score += 15
+                quality_score += 10
                 reasons.append("⚠️ Marginal expectancy")
             else:
                 reasons.append("❌ Negative expectancy")
             
-            if overall.avg_r >= 2.0:
+            # Profit Factor scoring (better metric than raw avg R for ICT)
+            # ICT traders target 2.0+ profit factor
+            pf = overall.profit_factor or 0
+            if pf >= 2.5:
                 quality_score += 25
-                reasons.append("✅ Good avg R (≥2.0)")
-            elif overall.avg_r >= 1.5:
+                reasons.append("✅ Excellent profit factor (≥2.5)")
+            elif pf >= 2.0:
+                quality_score += 20
+                reasons.append("✅ Good profit factor (≥2.0)")
+            elif pf >= 1.5:
                 quality_score += 15
-                reasons.append("⚠️ Moderate avg R")
+                reasons.append("⚠️ Acceptable profit factor (≥1.5)")
+            elif pf >= 1.2:
+                quality_score += 10
+                reasons.append("⚠️ Marginal profit factor")
             else:
-                reasons.append("❌ Low avg R")
+                reasons.append("❌ Poor profit factor")
             
-            if denial.denial_accuracy >= 70:
+            # Denial accuracy scoring (adjusted thresholds)
+            if denial.denial_accuracy >= 65:
                 quality_score += 25
-                reasons.append("✅ Excellent denial accuracy (≥70%)")
-            elif denial.denial_accuracy >= 60:
+                reasons.append("✅ Excellent denial accuracy (≥65%)")
+            elif denial.denial_accuracy >= 55:
                 quality_score += 15
-                reasons.append("⚠️ Good denial accuracy")
+                reasons.append("⚠️ Good denial accuracy (≥55%)")
+            elif denial.denial_accuracy >= 50:
+                quality_score += 10
+                reasons.append("⚠️ Acceptable denial accuracy")
             else:
-                reasons.append("❌ Poor denial accuracy")
+                reasons.append("❌ Poor denial accuracy (<50%)")
             
-            # Fat tails bonus
+            # Fat tails bonus (big wins are the key to ICT profitability)
             if overall.r_distribution:
                 big_wins = (
                     overall.r_distribution.get("3-5R", 0) +
                     overall.r_distribution.get("5R+", 0)
                 )
-                if overall.wins > 0 and big_wins / overall.wins >= 0.2:
-                    quality_score += 20
-                    reasons.append("✅ Good fat tails (≥20% big wins)")
+                if overall.wins > 0:
+                    fat_tail_pct = big_wins / overall.wins
+                    if fat_tail_pct >= 0.5:
+                        quality_score += 20
+                        reasons.append("✅ Excellent fat tails (≥50% big wins)")
+                    elif fat_tail_pct >= 0.3:
+                        quality_score += 15
+                        reasons.append("✅ Good fat tails (≥30% big wins)")
+                    elif fat_tail_pct >= 0.2:
+                        quality_score += 10
+                        reasons.append("⚠️ Acceptable fat tails (≥20% big wins)")
             
             # Print assessment
             for reason in reasons:

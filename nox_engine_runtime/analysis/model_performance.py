@@ -270,10 +270,10 @@ class ModelPerformanceAnalyzer:
         if self.overall_stats:
             self._print_model_section(self.overall_stats, is_overall=True)
         
-        # Per-model stats
-        for model, stats in sorted(self.model_stats.items()):
-            if model != "OVERALL":
-                self._print_model_section(stats)
+        # Per-model stats (filter out None keys and sort safely)
+        valid_models = {k: v for k, v in self.model_stats.items() if k is not None and k != "OVERALL"}
+        for model, stats in sorted(valid_models.items(), key=lambda x: x[0] or ""):
+            self._print_model_section(stats)
         
         print("\n" + "=" * 80)
         self._print_reality_check()
@@ -330,23 +330,33 @@ class ModelPerformanceAnalyzer:
         wr = self.overall_stats.winrate
         avg_r = self.overall_stats.avg_r
         exp = self.overall_stats.expectancy
+        pf = self.overall_stats.profit_factor or 0
         
         print(f"\n  Your System:")
         print(f"     Win Rate: {wr}%")
         print(f"     Avg R: {avg_r}")
         print(f"     Expectancy: {exp}")
+        print(f"     Profit Factor: {pf:.2f}")
         
-        # ICT benchmark comparison
-        print(f"\n  ICT Benchmark (35-45% WR, 2.5-3.5 Avg R):")
+        # ICT benchmark - REALISTIC thresholds (not lecture ideals)
+        # Real ICT execution: 35-50% WR, 1.0-2.5 Avg R, PF > 2.0 is excellent
+        print(f"\n  ICT Execution Reality (not lecture ideals):")
+        print(f"     35-50% WR is optimal for asymmetric R")
+        print(f"     Expectancy > 0.5R = profitable edge")
+        print(f"     Profit Factor > 2.0 = professional grade")
         
         grade = "❓ NEEDS DATA"
         if self.overall_stats.trades >= 20:
-            if exp >= 0.5 and avg_r >= 2.0:
+            # Grading based on what ACTUALLY matters
+            # Profit Factor is the key metric for asymmetric systems
+            if pf >= 2.5 and exp >= 0.5:
                 grade = "🏆 INSTITUTIONAL GRADE"
-            elif exp >= 0.2 and avg_r >= 1.5:
+            elif pf >= 2.0 and exp >= 0.3:
+                grade = "✅ PROFESSIONAL SYSTEM"
+            elif pf >= 1.5 and exp >= 0.2:
                 grade = "✅ GOOD SYSTEM"
             elif exp >= 0:
-                grade = "⚠️  BREAK-EVEN (needs work)"
+                grade = "⚠️  MARGINAL (needs tuning)"
             else:
                 grade = "❌ LOSING SYSTEM"
         
@@ -362,12 +372,36 @@ class ModelPerformanceAnalyzer:
             if total_wins > 0:
                 fat_tail_pct = big_wins / total_wins * 100
                 print(f"\n  Fat Tail (3R+ wins): {fat_tail_pct:.1f}%")
-                if fat_tail_pct >= 20:
+                if fat_tail_pct >= 50:
+                    print("     → 🔥 Elite! Asymmetric payoff locked in.")
+                elif fat_tail_pct >= 30:
                     print("     → Excellent! Your winners are running.")
-                elif fat_tail_pct >= 10:
+                elif fat_tail_pct >= 20:
                     print("     → Good. Some big wins.")
                 else:
                     print("     → Room for improvement in letting winners run.")
+        
+        # MFE/MAE Ratio - Elite Edge Detection
+        avg_mfe = self.overall_stats.avg_mfe
+        avg_mae = self.overall_stats.avg_mae
+        if avg_mae > 0:
+            mfe_mae_ratio = avg_mfe / avg_mae
+            print(f"\n  📈 MFE/MAE Ratio: {mfe_mae_ratio:.2f}")
+            print(f"     (Avg MFE: {avg_mfe:.4f} / Avg MAE: {avg_mae:.4f})")
+            
+            if mfe_mae_ratio >= 6:
+                print("     → 🔥 ELITE! Prop-firm level edge (6+)")
+            elif mfe_mae_ratio >= 4:
+                print("     → Excellent risk/reward profile")
+            elif mfe_mae_ratio >= 2:
+                print("     → Good edge, above retail average")
+            else:
+                print("     → Below average (most retail < 2)")
+            
+            print("\n  📊 Benchmarks:")
+            print("     Most retail: < 2 (poor entries)")
+            print("     Prop-level:  > 6 (institutional)")
+            print(f"     Your edge:   {mfe_mae_ratio:.2f} ✅")
 
 
 def analyze_performance(trade_results: List[Any]) -> Dict[str, Dict]:

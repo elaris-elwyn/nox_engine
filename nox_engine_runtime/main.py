@@ -31,6 +31,12 @@ def main():
     # - legacy: Simple confidence only (recommended for now)
     FSM_MODE = "legacy"
     
+    # Timezone Mode: "UTC" | "ET" | "IST"
+    # - UTC: For Yahoo/most data providers (timestamps in UTC)
+    # - ET: For direct US Eastern Time reference
+    # - IST: For Indian traders (legacy)
+    TIMEZONE_MODE = "UTC"
+    
     # Data Provider Configuration
     # Options: "polygon", "databento", "ibkr", "csv", "yahoo"
     # Set API key via: export NOX_API_KEY=your_key
@@ -40,11 +46,14 @@ def main():
     # Yahoo: ^NDX, ^GSPC, BTC-USD (indices only, no futures)
     # Polygon/Databento/IBKR: NQ, ES, CL, GC, YM (actual CME futures)
     SYMBOL = "^NDX"
-    INTERVAL = "1m"       # Candle interval: 1m, 5m, 15m, 30m, 1h, 1d
+    INTERVAL = "15m"       # Candle interval: 1m, 5m, 15m, 30m, 1h, 1d
     
     # Date Range
-    START_DATE = "2025-12-10"   # Format: "YYYY-MM-DD"
-    END_DATE = "2026-01-10"     # Format: "YYYY-MM-DD"
+    START_DATE = "2025-12-15"   # Format: "YYYY-MM-DD"
+    END_DATE = "2025-12-30"     # Format: "YYYY-MM-DD"
+    
+    # VENOM Model: Opening Range Duration (minutes)
+    RANGE_MINUTES = 90    # 90 = first 90 minutes (9:30-11:00 AM ET)
     
     REPLAY_SPEED = 0.02    # Seconds between candles (0 = instant)
     # ============================================
@@ -53,12 +62,12 @@ def main():
     print("  NOX ENGINE - Time-Based Trading Automation System")
     print("  'Observe patiently, execute only when all conditions align'")
     print("-" * 70)
-    print(f"  Mode: {FSM_MODE.upper()} | Symbol: {SYMBOL} | Interval: {INTERVAL}")
+    print(f"  Mode: {FSM_MODE.upper()} | Timezone: {TIMEZONE_MODE} | Symbol: {SYMBOL} | Interval: {INTERVAL}")
     print(f"  Date Range: {START_DATE} to {END_DATE}")
     print("=" * 70 + "\n")
     
     # Initialize all engines
-    time_engine = TimeEngine()
+    time_engine = TimeEngine(timezone_mode=TIMEZONE_MODE)
     liquidity_engine = LiquidityEngine()
     structure_engine = StructureEngine()
     pd_array_engine = PDArrayEngine()
@@ -75,7 +84,8 @@ def main():
         model_enforcer=model_enforcer,
         confidence_engine=confidence_engine,
         logger=logger,
-        fsm_mode=FSM_MODE
+        fsm_mode=FSM_MODE,
+        range_minutes=RANGE_MINUTES
     )
 
     # Create processor

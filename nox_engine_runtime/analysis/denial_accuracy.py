@@ -17,13 +17,27 @@ Benchmark:
     - Above 75% = Institutional-grade
     - Above 80% = Elite filter
 
+═══════════════════════════════════════════════════════════════════════════════
+v2.0 - TIER-AWARE DENIAL TRACKING
+═══════════════════════════════════════════════════════════════════════════════
+
+NEW: Tracks denials by TIER:
+    - TIER 1 denials (2024_MENTORSHIP, SILVER_BULLET): Should be rare
+    - TIER 2 denials (UNICORN, VENOM): Expected to be higher (conditional models)
+    - HTF bias denials: When TIER 2 denied due to missing HTF confirmation
+
 This proves that NOX isn't just avoiding trades randomly -
-it's correctly identifying low-quality setups.
+it's correctly identifying low-quality setups AND enforcing tier hierarchy.
 """
 
 from typing import Dict, List, Any, Optional
 from dataclasses import dataclass, field
 from collections import defaultdict
+
+
+# Tier definitions (must match model_enforcer.py)
+TIER_1_MODELS = ["2024_MENTORSHIP", "SILVER_BULLET"]
+TIER_2_MODELS = ["UNICORN", "VENOM"]
 
 
 @dataclass
@@ -39,6 +53,15 @@ class DenialStats:
     
     # By model (denied model assignments)
     by_model: Optional[Dict[str, Dict[str, int]]] = None
+    
+    # NEW: By Tier
+    tier_1_denials: int = 0
+    tier_2_denials: int = 0
+    tier_2_htf_denials: int = 0  # TIER 2 denied specifically due to HTF bias
+    
+    # NEW: Tier-specific accuracy
+    tier_1_accuracy: float = 0.0  # % of TIER 1 denials that would have lost
+    tier_2_accuracy: float = 0.0  # % of TIER 2 denials that would have lost
     
     # Accuracy metrics
     denial_accuracy: float = 0.0  # % of denied trades that would have lost
@@ -75,17 +98,23 @@ class DenialAccuracyEvaluator:
         """
         Analyze denied trade outcomes.
         
+        v2.0: Now tracks TIER-specific denial accuracy!
+        
         Args:
             denied_trade_results: List of TradeResult from OutcomeEvaluator.evaluate_denied_trades()
             decisions: Original decisions list (for denial reasons)
         
         Returns:
-            DenialStats with accuracy metrics
+            DenialStats with accuracy metrics including tier breakdown
         """
         self.denied_results = denied_trade_results
         self.stats = DenialStats()
         self.stats.by_model = {}
         self.stats.by_reason = {}
+        
+        # Tier tracking
+        tier_1_outcomes = {"wins": 0, "losses": 0}
+        tier_2_outcomes = {"wins": 0, "losses": 0}
         
         # Build denial reason lookup if decisions provided
         denial_reasons: Dict[tuple, str] = {}
@@ -93,7 +122,12 @@ class DenialAccuracyEvaluator:
             for d in decisions:
                 if d.get("decision") != "TRADE_ALLOWED":
                     key = (d.get("candle_index"), d.get("timestamp"))
-                    denial_reasons[key] = d.get("decision_reason", "unknown")
+                    reason = d.get("decision_reason", "unknown")
+                    denial_reasons[key] = reason
+                    
+                    # Track HTF bias denials
+                    if "TIER 2 DENIED" in reason or "htf_bias" in reason.lower():
+                        self.stats.tier_2_htf_denials += 1
         
         # Process each denied trade result
         for result in denied_trade_results:
@@ -111,11 +145,25 @@ class DenialAccuracyEvaluator:
                 model = result.get("model", "unknown")
                 timestamp = result.get("entry_timestamp", "")
             
+            # Categorize by tier
+            if model in TIER_1_MODELS:
+                self.stats.tier_1_denials += 1
+                tier_key = tier_1_outcomes
+            elif model in TIER_2_MODELS:
+                self.stats.tier_2_denials += 1
+                tier_key = tier_2_outcomes
+            else:
+                tier_key = None
+            
             # Categorize outcome
             if outcome == "WIN":
                 self.stats.would_have_won += 1
+                if tier_key:
+                    tier_key["wins"] += 1
             elif outcome == "LOSS":
                 self.stats.would_have_lost += 1
+                if tier_key:
+                    tier_key["losses"] += 1
             elif outcome == "INVALID":
                 self.stats.would_have_been_invalid += 1
                 continue  # Don't count invalid in accuracy
@@ -138,7 +186,7 @@ class DenialAccuracyEvaluator:
             
             self.stats.avg_r_if_taken += actual_r
         
-        # Calculate accuracy metrics
+        # Calculate overall accuracy metrics
         valid_denied = self.stats.would_have_won + self.stats.would_have_lost
         
         if valid_denied > 0:
@@ -150,6 +198,20 @@ class DenialAccuracyEvaluator:
             )
             self.stats.avg_r_if_taken = round(
                 self.stats.avg_r_if_taken / valid_denied, 2
+            )
+        
+        # Calculate tier-specific accuracy
+        tier_1_total = tier_1_outcomes["wins"] + tier_1_outcomes["losses"]
+        tier_2_total = tier_2_outcomes["wins"] + tier_2_outcomes["losses"]
+        
+        if tier_1_total > 0:
+            self.stats.tier_1_accuracy = round(
+                tier_1_outcomes["losses"] / tier_1_total * 100, 2
+            )
+        
+        if tier_2_total > 0:
+            self.stats.tier_2_accuracy = round(
+                tier_2_outcomes["losses"] / tier_2_total * 100, 2
             )
         
         self.stats.saved_r = round(self.stats.saved_r, 2)
@@ -245,7 +307,25 @@ class DenialAccuracyEvaluator:
                 if total > 0:
                     model_acc = counts["losses"] / total * 100
                     model_name = model if model else "UNKNOWN"
-                    print(f"     {model_name}: {counts['losses']}L / {counts['wins']}W ({model_acc:.1f}% accuracy)")
+                    tier = "T1" if model in TIER_1_MODELS else "T2" if model in TIER_2_MODELS else "??"
+                    print(f"     [{tier}] {model_name}: {counts['losses']}L / {counts['wins']}W ({model_acc:.1f}% accuracy)")
+        
+        # NEW: Tier breakdown
+        print(f"\n  🏛️  TIER BREAKDOWN:")
+        print(f"     TIER 1 (Primary): {self.stats.tier_1_denials} denied ({self.stats.tier_1_accuracy:.1f}% accuracy)")
+        print(f"     TIER 2 (Add-on):  {self.stats.tier_2_denials} denied ({self.stats.tier_2_accuracy:.1f}% accuracy)")
+        if self.stats.tier_2_htf_denials > 0:
+            print(f"     HTF Bias Denials: {self.stats.tier_2_htf_denials} (TIER 2 blocked by missing HTF confirmation)")
+        
+        # Tier interpretation
+        print(f"\n  💡 TIER INSIGHTS:")
+        if self.stats.tier_2_accuracy >= 70:
+            print(f"     ✅ TIER 2 gating working well - blocking bad VENOM/UNICORN trades")
+        elif self.stats.tier_2_accuracy >= 55:
+            print(f"     ⚠️  TIER 2 gating marginal - consider tightening HTF requirements")
+        
+        if self.stats.tier_1_accuracy < 60 and self.stats.tier_1_denials > 5:
+            print(f"     ⚠️  TIER 1 denying too many winners - may need to loosen primary models")
         
         print("\n" + "=" * 70)
         

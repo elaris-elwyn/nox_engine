@@ -1,0 +1,157 @@
+{
+  "project_name": "NOX_ENGINE",
+  "project_goal": "Professional-grade ICT-based trading decision engine focused on selectivity, risk control, and fat-tail expectancy — not high winrate.",
+
+  "core_philosophy": {
+    "not_a_signal_generator": true,
+    "one_good_trade_is_enough": true,
+    "missing_trades_is_expected": true,
+    "capital_preservation_over_frequency": true,
+    "prop_firm_survivability_first": true
+  },
+
+  "engine_layers": {
+    "macro_context": {
+      "purpose": "Narrative bias only (MMXM, HTF intent)",
+      "rules": [
+        "never generates entries",
+        "only provides directional context",
+        "used to block counter-narrative trades"
+      ]
+    },
+
+    "time_engine": {
+      "purpose": "Permission to trade",
+      "inputs": ["timestamp_utc"],
+      "outputs": ["session", "killzone", "permission"],
+      "rules": [
+        "no killzone = no trade",
+        "supports UTC, ET, IST",
+        "NY_AM is highest priority but not exclusive"
+      ]
+    },
+
+    "liquidity_engine": {
+      "purpose": "Define what price is targeting",
+      "tracks": [
+        "PDH/PDL",
+        "PWH/PWL",
+        "session highs/lows",
+        "relative EQH/EQL"
+      ],
+      "rules": [
+        "liquidity must exist before structure matters",
+        "liquidity sweep does not equal entry"
+      ]
+    },
+
+    "structure_engine": {
+      "purpose": "Directional confirmation",
+      "detects": [
+        "BOS",
+        "CHoCH",
+        "MSS",
+        "Displacement"
+      ],
+      "rules": [
+        "structure without displacement is ignored",
+        "structure must align with liquidity narrative"
+      ]
+    },
+
+    "pd_array_engine": {
+      "purpose": "Execution location detection only",
+      "detects": [
+        "FVG (BISI/SIBI)",
+        "Order Block",
+        "Breaker Block",
+        "Balanced Price Range",
+        "Rejection Block"
+      ],
+      "rules": [
+        "PD arrays do NOT define bias",
+        "entries only on pullback",
+        "never enter on impulse",
+        "fresh PD arrays have priority"
+      ]
+    },
+
+    "models": {
+      "2024_MENTORSHIP": {
+        "priority": 1,
+        "requires": [
+          "killzone",
+          "liquidity_sweep",
+          "structure_shift",
+          "pd_array_retest"
+        ],
+        "style": "HTF-guided precision entry"
+      },
+
+      "SILVER_BULLET": {
+        "priority": 2,
+        "requires": [
+          "specific time window",
+          "liquidity raid",
+          "MSS",
+          "FVG entry"
+        ],
+        "style": "time-based scalping"
+      },
+
+      "VENOM": {
+        "priority": 3,
+        "requires": [
+          "initial_balance_defined",
+          "range_sweep",
+          "reversal_confirmation"
+        ],
+        "style": "range expansion reversal"
+      },
+
+      "UNICORN": {
+        "priority": 4,
+        "requires": [
+          "breaker_block",
+          "fvg_overlap",
+          "liquidity_context"
+        ],
+        "style": "rare confluence setup"
+      }
+    },
+
+    "risk_engine": {
+      "purpose": "Protect account and enforce professional behavior",
+      "rules": [
+        "minimum RR >= 1:2",
+        "SL placed at nearest opposing liquidity",
+        "TP uses trailing logic",
+        "break-even allowed after +1R"
+      ]
+    },
+
+    "htf_trailing_engine": {
+      "purpose": "Hold winners, exit losers intelligently",
+      "logic": [
+        "trail using HTF PD arrays",
+        "trail to session highs/lows",
+        "do not trail inside noise"
+      ]
+    }
+  },
+
+  "performance_expectations": {
+    "expected_winrate": "35-45%",
+    "expected_avg_R": ">= 1.5",
+    "acceptable_trades_per_day": "0-2",
+    "fat_tail_dependency": true
+  },
+
+  "copilot_rules": {
+    "do_not_optimize_for_winrate": true,
+    "do_not_add_indicators": true,
+    "do_not_create_entries_without_all_layers": true,
+    "favor_skipping_over_forcing_trades": true,
+    "clarity_over_complexity": true
+  }
+}

@@ -14,11 +14,104 @@ Minimum 1:2, Frequent 3R–10R, Rare full stop-outs after BE.
 
 ⚠️ IMPORTANT: This is NOT part of NOX logic
               This is simulation only
+
+═══════════════════════════════════════════════════════════════════════════════
+v3.1 - MODEL-SPECIFIC TRAILING (HTF-Aware)
+═══════════════════════════════════════════════════════════════════════════════
+
+Each model has different trailing behavior based on its nature:
+
+🔵 2024_MENTORSHIP (HTF Runner):
+    - BE at 2R (give room to breathe)
+    - Trail to 15m swings at 3R
+    - Trail to PD arrays at 5R
+    - Exit only at HTF liquidity/FVG/session end
+    
+🟢 SILVER_BULLET (Session Capture):
+    - BE at 1.5R
+    - Trail to 5m swings at 2R
+    - Hard exit at session high/low or opposing FVG
+    
+🟠 UNICORN (Reversal Pop):
+    - BE at 1.2R (quick protection)
+    - Aggressive trail at 2R (last candle low/high)
+    - Exit quickly on stall
+    
+🔴 VENOM (Snap Trade):
+    - BE at 1R (immediate protection)
+    - Tight trail at 1.5R
+    - If not expanding → exit immediately
+    - VENOM is NOT a holder!
 """
 
 from typing import Tuple, Optional, Dict, Any, List
 from enum import Enum
 from dataclasses import dataclass, field
+
+
+# ═══════════════════════════════════════════════════════════════════════════════
+# MODEL-SPECIFIC TRAILING CONFIGURATION
+# ═══════════════════════════════════════════════════════════════════════════════
+
+MODEL_TRAILING_CONFIG = {
+    "2024_MENTORSHIP": {
+        "name": "HTF Runner",
+        "be_threshold_r": 2.0,       # BE at 2R (not 1R - give room)
+        "trail_start_r": 3.0,        # Start trailing at 3R
+        "pd_trail_r": 5.0,           # Trail to PD arrays at 5R
+        "trail_style": "htf_aware",  # Trail to 15m swings, then PD arrays
+        "exit_triggers": ["htf_liquidity", "htf_fvg", "session_end"],
+        "max_hold_candles": 200,     # Can hold for hours
+        "stall_tolerance": 20,       # 20 candles without progress = hold
+    },
+    "SILVER_BULLET": {
+        "name": "Session Capture",
+        "be_threshold_r": 1.5,       # BE at 1.5R
+        "trail_start_r": 2.0,        # Trail at 2R
+        "pd_trail_r": 3.0,           # PD trail at 3R
+        "trail_style": "session",    # Trail to 5m swings
+        "exit_triggers": ["session_high_low", "opposing_fvg"],
+        "max_hold_candles": 60,      # 1 hour max
+        "stall_tolerance": 10,       # 10 candles stall = monitor
+    },
+    "UNICORN": {
+        "name": "Reversal Pop",
+        "be_threshold_r": 1.2,       # Quick BE at 1.2R
+        "trail_start_r": 2.0,        # Aggressive trail at 2R
+        "pd_trail_r": 3.0,           # PD trail at 3R
+        "trail_style": "aggressive", # Trail to last candle low/high
+        "exit_triggers": ["stall", "momentum_fade"],
+        "max_hold_candles": 80,      # Limited hold
+        "stall_tolerance": 5,        # 5 candles stall = concern
+    },
+    "VENOM": {
+        "name": "Snap Trade",
+        "be_threshold_r": 1.0,       # Immediate BE at 1R
+        "trail_start_r": 1.5,        # Tight trail at 1.5R
+        "pd_trail_r": 2.0,           # PD trail at 2R (rare)
+        "trail_style": "snap",       # Ultra tight trailing
+        "exit_triggers": ["expansion_fail", "range_reclaim"],
+        "max_hold_candles": 30,      # 30 candles max - SNAP!
+        "stall_tolerance": 3,        # 3 candles stall = EXIT
+    },
+}
+
+# Default config for unknown models
+DEFAULT_TRAILING_CONFIG = {
+    "name": "Standard",
+    "be_threshold_r": 1.5,
+    "trail_start_r": 2.0,
+    "pd_trail_r": 3.0,
+    "trail_style": "standard",
+    "exit_triggers": ["session_end"],
+    "max_hold_candles": 100,
+    "stall_tolerance": 10,
+}
+
+
+def get_model_trailing_config(model: str) -> Dict[str, Any]:
+    """Get trailing configuration for a specific model."""
+    return MODEL_TRAILING_CONFIG.get(model, DEFAULT_TRAILING_CONFIG)
 
 
 class TrailPhase(Enum):
@@ -74,14 +167,24 @@ class TrailingManagerV3:
     """
     Market-Structure + Liquidity Aware Trailing Manager.
     
+    v3.1: Now supports MODEL-SPECIFIC trailing configuration!
+    
     Philosophy:
         - BE only after REAL displacement (not arbitrary R)
         - Trail hierarchy: Internal → External → Session → PD
         - Never move SL backwards
         - Keep runners alive
+        - Model-specific thresholds and exit triggers
     
     Usage:
+        # Standard usage
         manager = TrailingManagerV3(entry=100.0, sl=95.0, direction="bullish")
+        
+        # Model-specific usage (recommended)
+        manager = TrailingManagerV3(
+            entry=100.0, sl=95.0, direction="bullish",
+            model="2024_MENTORSHIP"  # Uses HTF Runner config
+        )
         
         for candle in candles:
             structure = StructureContext(displacement_confirmed=True)
@@ -94,7 +197,7 @@ class TrailingManagerV3:
             new_sl = manager.update(candle, structure, liquidity, pd_arrays)
     """
     
-    def __init__(self, entry: float, sl: float, direction: str):
+    def __init__(self, entry: float, sl: float, direction: str, model: str = None):
         self.entry = entry
         self.initial_sl = sl
         self.current_sl = sl
@@ -103,9 +206,24 @@ class TrailingManagerV3:
         self.moved_to_be = False
         self.trail_history: List[Dict[str, Any]] = []
         
+        # Model-specific configuration
+        self.model = model or "UNKNOWN"
+        self.config = get_model_trailing_config(model) if model else DEFAULT_TRAILING_CONFIG
+        
+        # Extract config values
+        self.be_threshold_r = self.config["be_threshold_r"]
+        self.trail_start_r = self.config["trail_start_r"]
+        self.pd_trail_r = self.config["pd_trail_r"]
+        self.trail_style = self.config["trail_style"]
+        self.max_hold_candles = self.config["max_hold_candles"]
+        self.stall_tolerance = self.config["stall_tolerance"]
+        
         # Track metrics
         self.highest_trail = sl if direction == "bullish" else sl
         self.trail_moves = 0
+        self.candles_held = 0
+        self.candles_since_progress = 0
+        self.mfe = 0.0  # Track MFE internally
     
     @property
     def risk(self) -> float:
@@ -120,6 +238,14 @@ class TrailingManagerV3:
         else:
             return (self.entry - self.current_sl) / self.risk if self.risk > 0 else 0
     
+    def _get_current_mfe_r(self, high: float, low: float) -> float:
+        """Calculate current MFE in R based on candle."""
+        if self.direction == "bullish":
+            current_mfe = high - self.entry
+        else:
+            current_mfe = self.entry - low
+        return current_mfe / self.risk if self.risk > 0 else 0
+    
     def update(
         self,
         candle: Dict[str, float],
@@ -128,11 +254,16 @@ class TrailingManagerV3:
         pd_arrays: List[PDArrayLevel],
     ) -> float:
         """
-        Update trailing SL based on market context.
+        Update trailing SL based on market context and MODEL-SPECIFIC config.
+        
+        v3.1: Now uses model-specific thresholds:
+            - BE threshold varies by model (1R for VENOM, 2R for 2024_MENTORSHIP)
+            - Trail start varies by model
+            - Trail style varies (htf_aware, session, aggressive, snap)
         
         Trail Hierarchy:
-            1. Move to BE only after displacement
-            2. Trail using internal swings first
+            1. Move to BE only after displacement AND R threshold met
+            2. Trail using internal swings (if trail_start_r reached)
             3. Trail to session extremes
             4. Final hold zone at PD array CE
         
@@ -146,68 +277,125 @@ class TrailingManagerV3:
             Updated stop loss price
         """
         old_sl = self.current_sl
+        self.candles_held += 1
+        
+        # Track MFE and current R
+        current_mfe_r = self._get_current_mfe_r(candle["high"], candle["low"])
+        if current_mfe_r > self.mfe / self.risk if self.risk > 0 else 0:
+            self.candles_since_progress = 0  # Progress made
+        else:
+            self.candles_since_progress += 1  # Stalling
+        
+        self.mfe = max(self.mfe, 
+                       candle["high"] - self.entry if self.direction == "bullish" 
+                       else self.entry - candle["low"])
         
         # ═══════════════════════════════════════════════════════════════════════
-        # 1️⃣ BREAKEVEN - Only after REAL displacement
+        # 1️⃣ BREAKEVEN - Model-specific threshold + Displacement
         # ═══════════════════════════════════════════════════════════════════════
+        # Use MODEL-SPECIFIC be_threshold_r instead of hardcoded 1R
         if not self.moved_to_be:
-            if structure.displacement_confirmed:
-                self._move_sl(self.entry, "displacement_be")
+            mfe_r = self.mfe / self.risk if self.risk > 0 else 0
+            if mfe_r >= self.be_threshold_r and structure.displacement_confirmed:
+                self._move_sl(self.entry, f"be_at_{self.be_threshold_r}r_{self.model}")
                 self.moved_to_be = True
                 self.phase = TrailPhase.BREAKEVEN
         
         # ═══════════════════════════════════════════════════════════════════════
-        # 2️⃣ INTERNAL SWING TRAIL
+        # 2️⃣ INTERNAL SWING TRAIL (only if trail_start_r reached)
         # ═══════════════════════════════════════════════════════════════════════
-        if liquidity.internal_swing:
+        mfe_r = self.mfe / self.risk if self.risk > 0 else 0
+        
+        # Only trail if we've hit trail_start_r
+        if mfe_r >= self.trail_start_r and liquidity.internal_swing:
             swing = liquidity.internal_swing
-            if self.direction == "bullish" and swing.swing_type == "low":
-                # Trail below swing low (only if above current SL)
-                if swing.price > self.current_sl:
-                    self._move_sl(swing.price, "internal_swing")
-                    self.phase = TrailPhase.STRUCTURE_TRAIL
-            elif self.direction == "bearish" and swing.swing_type == "high":
-                # Trail above swing high (only if below current SL)
-                if swing.price < self.current_sl:
-                    self._move_sl(swing.price, "internal_swing")
-                    self.phase = TrailPhase.STRUCTURE_TRAIL
+            
+            # Model-specific trail aggressiveness
+            if self.trail_style == "snap":
+                # VENOM: Trail to last candle low/high (ultra tight)
+                if self.direction == "bullish":
+                    tight_trail = candle["low"]
+                    if tight_trail > self.current_sl:
+                        self._move_sl(tight_trail, "snap_trail_candle_low")
+                        self.phase = TrailPhase.STRUCTURE_TRAIL
+                else:
+                    tight_trail = candle["high"]
+                    if tight_trail < self.current_sl:
+                        self._move_sl(tight_trail, "snap_trail_candle_high")
+                        self.phase = TrailPhase.STRUCTURE_TRAIL
+                        
+            elif self.trail_style == "aggressive":
+                # UNICORN: Trail to swing, but tighter
+                if self.direction == "bullish" and swing.swing_type == "low":
+                    if swing.price > self.current_sl:
+                        self._move_sl(swing.price, "aggressive_swing_trail")
+                        self.phase = TrailPhase.STRUCTURE_TRAIL
+                elif self.direction == "bearish" and swing.swing_type == "high":
+                    if swing.price < self.current_sl:
+                        self._move_sl(swing.price, "aggressive_swing_trail")
+                        self.phase = TrailPhase.STRUCTURE_TRAIL
+            else:
+                # Standard and HTF-aware: Use swing levels normally
+                if self.direction == "bullish" and swing.swing_type == "low":
+                    if swing.price > self.current_sl:
+                        self._move_sl(swing.price, "internal_swing")
+                        self.phase = TrailPhase.STRUCTURE_TRAIL
+                elif self.direction == "bearish" and swing.swing_type == "high":
+                    if swing.price < self.current_sl:
+                        self._move_sl(swing.price, "internal_swing")
+                        self.phase = TrailPhase.STRUCTURE_TRAIL
         
         # ═══════════════════════════════════════════════════════════════════════
-        # 3️⃣ SESSION EXTREME TRAIL
+        # 3️⃣ SESSION EXTREME TRAIL (for session and htf_aware styles)
         # ═══════════════════════════════════════════════════════════════════════
-        if liquidity.session_target:
+        if self.trail_style in ["session", "htf_aware"] and liquidity.session_target:
             session = liquidity.session_target
             if self.direction == "bullish":
-                # Trail to session low (only if above current SL)
                 session_low = session.get("low")
                 if session_low and session_low > self.current_sl:
                     self._move_sl(session_low, "session_low")
                     self.phase = TrailPhase.SESSION_TRAIL
             else:
-                # Trail to session high (only if below current SL)
                 session_high = session.get("high")
                 if session_high and session_high < self.current_sl:
                     self._move_sl(session_high, "session_high")
                     self.phase = TrailPhase.SESSION_TRAIL
         
         # ═══════════════════════════════════════════════════════════════════════
-        # 4️⃣ PD ARRAY HOLD ZONE (Final)
+        # 4️⃣ PD ARRAY HOLD ZONE (for htf_aware at pd_trail_r)
         # ═══════════════════════════════════════════════════════════════════════
-        for pd in pd_arrays:
-            if pd.pd_type in ["NDOG", "NWOG", "FVG"]:
-                ce = pd.consequent_encroachment
-                if self.direction == "bullish":
-                    # Use CE as support (only if above current SL)
-                    if ce > self.current_sl:
-                        self._move_sl(ce, f"pd_{pd.pd_type.lower()}_ce")
-                        self.phase = TrailPhase.PD_HOLD
-                else:
-                    # Use CE as resistance (only if below current SL)
-                    if ce < self.current_sl:
-                        self._move_sl(ce, f"pd_{pd.pd_type.lower()}_ce")
-                        self.phase = TrailPhase.PD_HOLD
+        if mfe_r >= self.pd_trail_r:
+            for pd in pd_arrays:
+                if pd.pd_type in ["NDOG", "NWOG", "FVG"]:
+                    ce = pd.consequent_encroachment
+                    if self.direction == "bullish":
+                        if ce > self.current_sl:
+                            self._move_sl(ce, f"pd_{pd.pd_type.lower()}_ce")
+                            self.phase = TrailPhase.PD_HOLD
+                    else:
+                        if ce < self.current_sl:
+                            self._move_sl(ce, f"pd_{pd.pd_type.lower()}_ce")
+                            self.phase = TrailPhase.PD_HOLD
         
         return self.current_sl
+    
+    def should_early_exit(self) -> Tuple[bool, str]:
+        """
+        Check if model-specific early exit conditions are met.
+        
+        Returns:
+            (should_exit: bool, reason: str)
+        """
+        # VENOM & UNICORN: Exit on stall
+        if self.trail_style in ["snap", "aggressive"]:
+            if self.candles_since_progress >= self.stall_tolerance:
+                return True, f"{self.model}_stall_exit"
+        
+        # Max hold time exceeded
+        if self.candles_held >= self.max_hold_candles:
+            return True, f"{self.model}_max_hold_exit"
+        
+        return False, ""
     
     def _move_sl(self, new_sl: float, reason: str):
         """
@@ -239,11 +427,20 @@ class TrailingManagerV3:
     
     def check_exit(self, high: float, low: float) -> Tuple[Optional[float], Optional[str]]:
         """
-        Check if SL was hit.
+        Check if SL was hit OR early exit conditions are met.
+        
+        v3.1: Now includes model-specific early exit (stall, max hold)
         
         Returns:
             (exit_price, exit_reason) or (None, None)
         """
+        # Check model-specific early exit first
+        should_exit, early_reason = self.should_early_exit()
+        if should_exit and self.moved_to_be:
+            # Exit at current close if we've moved to BE (lock in profit/scratch)
+            return self.entry, early_reason
+        
+        # Standard SL check
         if self.direction == "bullish":
             if low <= self.current_sl:
                 reason = self._get_exit_reason()
@@ -256,7 +453,7 @@ class TrailingManagerV3:
         return None, None
     
     def _get_exit_reason(self) -> str:
-        """Get exit reason based on current phase."""
+        """Get exit reason based on current phase and model."""
         phase_reasons = {
             TrailPhase.INITIAL: "initial_stop",
             TrailPhase.BREAKEVEN: "breakeven_stop",
@@ -264,10 +461,11 @@ class TrailingManagerV3:
             TrailPhase.SESSION_TRAIL: "session_trail_stop",
             TrailPhase.PD_HOLD: "pd_hold_stop",
         }
-        return phase_reasons.get(self.phase, "stop_hit")
+        base_reason = phase_reasons.get(self.phase, "stop_hit")
+        return f"{base_reason}_{self.model}" if self.model else base_reason
     
     def get_status(self) -> Dict[str, Any]:
-        """Get current trailing status."""
+        """Get current trailing status with model info."""
         return {
             "entry": self.entry,
             "initial_sl": self.initial_sl,
@@ -278,6 +476,12 @@ class TrailingManagerV3:
             "trail_moves": self.trail_moves,
             "current_r_protected": round(self.current_r, 2),
             "history_count": len(self.trail_history),
+            "model": self.model,
+            "trail_style": self.trail_style,
+            "candles_held": self.candles_held,
+            "candles_since_progress": self.candles_since_progress,
+            "stall_tolerance": self.stall_tolerance,
+            "mfe_r": round(self.mfe / self.risk if self.risk > 0 else 0, 2),
         }
 
 
@@ -420,9 +624,12 @@ def run_trailing_simulation(
     pd_arrays: List[PDArrayLevel],
     session_high: float,
     session_low: float,
+    model: str = None,  # NEW: Model name for model-specific trailing
 ) -> Dict[str, Any]:
     """
     Run complete trailing simulation over candle data.
+    
+    v3.1: Now supports MODEL-SPECIFIC trailing!
     
     Args:
         entry: Entry price
@@ -434,11 +641,13 @@ def run_trailing_simulation(
         pd_arrays: PD arrays to trail to
         session_high: Session high target
         session_low: Session low target
+        model: Model name for model-specific trailing (NEW)
     
     Returns:
         Dict with simulation results
     """
-    manager = TrailingManagerV3(entry, initial_sl, direction)
+    # Use model-specific trailing manager
+    manager = TrailingManagerV3(entry, initial_sl, direction, model=model)
     
     mfe = 0.0
     mae = 0.0
@@ -505,6 +714,9 @@ def run_trailing_simulation(
     else:
         actual_r = 0
     
+    # Get model config for reporting
+    model_config = get_model_trailing_config(model) if model else DEFAULT_TRAILING_CONFIG
+    
     return {
         "entry": entry,
         "initial_sl": initial_sl,
@@ -521,4 +733,9 @@ def run_trailing_simulation(
         "final_phase": manager.phase.name,
         "moved_to_be": manager.moved_to_be,
         "trail_history": manager.trail_history,
+        # NEW: Model-specific info
+        "model": model,
+        "trail_style": model_config["trail_style"],
+        "be_threshold_r": model_config["be_threshold_r"],
+        "candles_held": manager.candles_held,
     }

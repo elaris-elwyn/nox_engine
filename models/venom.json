@@ -18,7 +18,7 @@
     }
   },
   "confirmation_layer": {
-    "required": false,
+    "required": true,
     "preferred": ["MSS", "CISD"]
   },
   "execution": {
@@ -31,6 +31,18 @@
       "bullish": "close_below_sweep_low",
       "bearish": "close_above_sweep_high"
     }
+  },
+  "nox_engine_constraints": {
+    "requires": [
+      "range_defined",
+      "range_swept",
+      "reversal_confirmed",
+      "displacement_confirmed",
+      "pd_array_valid",
+      "fvg_present",
+      "structure_shift"
+    ],
+    "notes": "v2.1 - Added displacement_confirmed, pd_array_valid, fvg_present, structure_shift to fix 10% WR"
   },
   "risk_management": {
     "stop_loss": "10-20_ticks_beyond_sweep",
@@ -48,6 +60,7 @@
   "notes": [
     "No trade without liquidity sweep",
     "No trade without displacement",
-    "Time condition overrides structure noise"
-    ]
+    "Time condition overrides structure noise",
+    "Entry MUST be at FVG/BPR retracement"
+  ]
 }

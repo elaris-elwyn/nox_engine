@@ -1,12 +1,13 @@
 from core.fsm_engine import FSMEngine, FSMState
 from core.confidence_decay import ConfidenceDecay, DisplacementTracker
+from core.range_tracker import RangeTracker
 
 
 class NOXEngine:
     """
     NOX ENGINE - Core Processor
     
-    Now with FSM + Confidence Decay:
+    Now with FSM + Confidence Decay + Range Tracking:
     
     ✅ Narrative control (MMXM)
     ✅ Time permission
@@ -15,6 +16,7 @@ class NOXEngine:
     ✅ Location precision
     ✅ State discipline (FSM)
     ✅ Timing discipline (confidence decay)
+    ✅ Range tracking (VENOM model support)
     
     This is no longer "a strategy".
     This is a market decision framework.
@@ -31,7 +33,7 @@ class NOXEngine:
     
     def __init__(self, time_engine, liquidity_engine, structure_engine, 
                  pd_array_engine, model_enforcer, confidence_engine, logger,
-                 fsm_mode="combined"):
+                 fsm_mode="combined", range_minutes=90):
         self.time_engine = time_engine
         self.liquidity_engine = liquidity_engine
         self.structure_engine = structure_engine
@@ -46,6 +48,9 @@ class NOXEngine:
         self.fsm = FSMEngine(strict_mode=strict_fsm)
         self.confidence_decay = ConfidenceDecay()
         self.displacement_tracker = DisplacementTracker()
+        
+        # Range Tracker for VENOM model
+        self.range_tracker = RangeTracker(range_minutes=range_minutes)
         
         # Candle tracking
         self.candle_index = 0
@@ -88,12 +93,12 @@ class NOXEngine:
         )
         
         # Track PD array touch for decay
-        if pd_array.get("price_in_pd_array") and self.pd_array_touch_index is None:
+        if pd_array.get("in_pd_array") and self.pd_array_touch_index is None:
             self.pd_array_touch_index = self.candle_index
             self.confidence_decay.mark_pd_array_touch(
                 self.candle_index,
                 candle["timestamp"],
-                pd_array.get("pd_array_direction")
+                pd_array.get("direction")
             )
         
         # Calculate decay-adjusted confidence
@@ -109,7 +114,7 @@ class NOXEngine:
             "liquidity_taken": liquidity.get("EQH") or liquidity.get("EQL"),
             "structure_shift": structure.get("event") is not None,
             "displacement": displacement.get("is_displacement", False),
-            "pd_array": pd_array.get("price_in_pd_array", False),
+            "pd_array": pd_array.get("in_pd_array", False),
             "confidence_ok": decay_result["is_valid"],
             "invalidate": decay_result.get("is_chasing", False)
         }
@@ -123,18 +128,25 @@ class NOXEngine:
             self.pd_array_touch_index = None
             self.confidence_decay.reset()
         
+        # RANGE TRACKING (for VENOM model)
+        range_state = self.range_tracker.update(candle, structure.get("event"))
+        venom_conditions = self.range_tracker.get_venom_conditions()
+        
         # GATE 5: MODEL ENFORCER → who can act?
         model_state = {
             "killzone_active": time_state["permission"],
             "liquidity_taken": liquidity.get("EQH") or liquidity.get("EQL"),
             "structure_shift": structure.get("event") is not None,
             "fvg_present": pd_array.get("latest_fvg") is not None,
-            "pd_array_valid": pd_array.get("price_in_pd_array"),
-            "breaker_present": pd_array.get("latest_ob") is not None,
+            "pd_array_valid": pd_array.get("in_pd_array"),
+            "breaker_present": pd_array.get("latest_ob") is not None or pd_array.get("latest_breaker") is not None,
             "fvg_overlap": pd_array.get("at_ce", False),
-            "range_defined": False,
-            "range_swept": False,
-            "reversal_confirmed": False
+            # Displacement confirmation (required for SILVER_BULLET)
+            "displacement_confirmed": displacement.get("is_displacement", False),
+            # VENOM conditions from range tracker
+            "range_defined": venom_conditions["range_defined"],
+            "range_swept": venom_conditions["range_swept"],
+            "reversal_confirmed": venom_conditions["reversal_confirmed"]
         }
         model_result = self.model_enforcer.evaluate(model_state)
         
@@ -193,12 +205,19 @@ class NOXEngine:
                 decision_reason = f"FSM state: {fsm_state.value} ({fsm_info['progress']}%), base: {base_confidence['grade']}"
         
         else:  # legacy mode
-            # LEGACY MODE: Original behavior (no FSM gating, just base confidence)
-            if base_confidence["actionable"] and time_state["permission"] and structure.get("event"):
+            # LEGACY MODE: Original behavior with model enforcement
+            # Requires: time permission + structure shift + confidence + valid model
+            if (base_confidence["actionable"] and 
+                time_state["permission"] and 
+                structure.get("event") and
+                model_result.get("model_selected") is not None):  # MUST have a valid model
                 decision = "TRADE_ALLOWED"
-                decision_reason = "Legacy mode: time + structure + confidence"
+                decision_reason = f"Legacy mode: {model_result['model_selected']} confirmed"
             else:
-                decision_reason = f"Waiting (base: {base_confidence['grade']})"
+                if model_result.get("model_selected") is None:
+                    decision_reason = f"Waiting (no model - base: {base_confidence['grade']})"
+                else:
+                    decision_reason = f"Waiting (base: {base_confidence['grade']})"
         
         # Build final snapshot
         snapshot = {
@@ -214,11 +233,16 @@ class NOXEngine:
             "liquidity": liquidity,
             "structure": structure,
             "pd_array": {
-                "fvg_count": pd_array["fvg_count"],
-                "ob_count": pd_array["ob_count"],
-                "price_in_pd_array": pd_array["price_in_pd_array"],
-                "pd_array_type": pd_array["pd_array_type"],
-                "pd_array_direction": pd_array["pd_array_direction"]
+                "active_count": pd_array.get("active_pd_arrays", 0),
+                "in_pd_array": pd_array.get("in_pd_array", False),
+                "type": pd_array.get("type"),
+                "direction": pd_array.get("direction"),
+                "at_ce": pd_array.get("at_ce", False),
+                "latest_fvg": pd_array.get("latest_fvg"),
+                "latest_ob": pd_array.get("latest_ob"),
+                "latest_breaker": pd_array.get("latest_breaker"),
+                "latest_bpr": pd_array.get("latest_bpr"),
+                "latest_rejection": pd_array.get("latest_rejection")
             },
             "displacement": displacement,
             "fsm": {
@@ -227,6 +251,8 @@ class NOXEngine:
                 "candles_in_state": fsm_info["candles_in_state"]
             },
             "model": model_result,
+            "model_state": model_state,
+            "venom_conditions": venom_conditions,
             "confidence": final_confidence,
             "decay": {
                 "score": decay_result["score"],

@@ -16,13 +16,30 @@
   "prerequisites": {
     "liquidity_required": true,
     "htf_bias_alignment": true,
-    "parent_timeframe": "15m"
+    "parent_timeframe": "15m",
+    "displacement_mandatory": true
   },
   "execution_logic": {
     "liquidity_event": ["sweep", "run", "raid"],
     "confirmation": ["MSS", "CISD"],
+    "displacement_required": {
+      "min_body_ratio": 0.6,
+      "must_create_fvg": true
+    },
     "entry_zone": "LTF_FVG",
+    "entry_location": "at_pd_array",
     "entry_timeframes": ["1m", "3m"]
+  },
+  "nox_engine_constraints": {
+    "requires": [
+      "killzone_active",
+      "liquidity_taken", 
+      "structure_shift",
+      "fvg_present",
+      "displacement_confirmed",
+      "pd_array_valid"
+    ],
+    "notes": "v2.0 - Added displacement_confirmed and pd_array_valid to fix low winrate"
   },
   "risk_management": {
     "stop_loss": "beyond_fvg_origin",
@@ -34,11 +51,14 @@
   "invalidations": [
     "no_structure_shift",
     "outside_time_window",
-    "counter_htf_bias"
+    "counter_htf_bias",
+    "no_displacement",
+    "weak_displacement_body"
   ],
   "notes": [
     "Silver_Bullet_is_not_a_bias_model",
     "Time_is_the_primary_filter",
-    "Liquidity_and_displacement_are_mandatory"
+    "Liquidity_and_displacement_are_mandatory",
+    "Entry_must_be_AT_the_FVG_not_just_nearby"
   ]
 }

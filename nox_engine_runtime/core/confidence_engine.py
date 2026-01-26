@@ -61,7 +61,7 @@ class ConfidenceEngine:
 
         # PD ARRAY: Valid zone present
         pd_array = snapshot.get("pd_array", {})
-        if pd_array.get("price_in_pd_array") or pd_array.get("latest_fvg"):
+        if pd_array.get("in_pd_array") or pd_array.get("latest_fvg"):
             score += self.weights["pd_array_valid"]
             breakdown["pd_array_valid"] = self.weights["pd_array_valid"]
         else:
