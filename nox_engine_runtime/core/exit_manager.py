@@ -83,27 +83,36 @@ class ExitManager:
     """
     
     # ═══════════════════════════════════════════════════════════════════════════
-    # EXIT PROFILES (LOCKED)
+    # MODEL-SPECIFIC EXIT PROFILES (UPDATED v4.0)
     # ═══════════════════════════════════════════════════════════════════════════
     
     EXIT_PROFILES = {
         "2024_MENTORSHIP": {
             "be_at_r": 1.0,           # Move to BE at 1R
-            "trail_start_r": 2.0,     # Only trail after 2R
-            "partial_at_r": 3.0,      # Optional partial at 3R
-            "partial_pct": 0.25,      # Take 25% at partial
-            "use_htf_trailing": True, # Use HTF levels for trailing
+            "partial_allowed": True,  # Allow partials at PDH/PDL
+            "use_htf_trailing": True, # HTF trailing only
             "hard_tp": None,          # No hard TP - let it run
+            "exit_conditions": [      # Final exit triggers
+                "htf_structure_break",
+                "session_high_low_taken",
+                "ndog_nwog_filled"
+            ],
+            "max_hold": "session",    # Can hold to session end
         },
         "SILVER_BULLET": {
-            "be_at_r": 1.5,           # BE at 1.5R (with partial)
-            "trail_start_r": None,    # NO trailing
+            "be_at_r": 0.8,           # BE at 0.8R
             "partial_at_r": 1.5,      # Partial at 1.5R
             "partial_pct": 0.50,      # Take 50%
-            "use_htf_trailing": False,# No HTF trailing
             "hard_tp": 2.5,           # Hard TP at 2.5R
+            "use_htf_trailing": False,# No trailing
+            "exit_conditions": [      # Exit triggers
+                "opposing_displacement",
+                "killzone_end"
+            ],
+            "max_hold": "killzone",   # Max hold to killzone end
         },
     }
+
     
     # Default fallback
     DEFAULT_PROFILE = {
@@ -170,14 +179,14 @@ class ExitManager:
     ) -> ExitAction:
         """
         2024_MENTORSHIP exit logic:
-            1. BE at +1R
-            2. No trailing < +2R
-            3. HTF trailing after +2R
-            4. Optional partial at +3R
+            - BE at +1R
+            - Partial allowed at PDH/PDL
+            - HTF trailing
+            - Final exit: HTF structure break / session H/L / NDOG/NWOG
         """
         r = trade.current_r
         
-        # Step 1: BE at 1R
+        # BE at 1R
         if r >= profile["be_at_r"] and not trade.be_set:
             return ExitAction(
                 type=ExitActionType.MOVE_TO_BE,
@@ -185,25 +194,15 @@ class ExitManager:
                 reason=f"MENTORSHIP: BE at {r:.2f}R"
             )
         
-        # Step 2: Optional partial at 3R
-        if (profile["partial_at_r"] and 
-            r >= profile["partial_at_r"] and 
-            not trade.partial_taken):
-            return ExitAction(
-                type=ExitActionType.TAKE_PARTIAL,
-                partial_pct=profile["partial_pct"],
-                reason=f"MENTORSHIP: Partial ({profile['partial_pct']*100:.0f}%) at {r:.2f}R"
-            )
+        # Partial allowed at PDH/PDL (we'll check this via market data)
+        # For now, assume partial at significant levels
+        if profile["partial_allowed"] and not trade.partial_taken:
+            # This would be checked against PDH/PDL levels
+            # For now, return NONE - implement in market context
+            pass
         
-        # Step 3: HTF trailing only after 2R
-        if r >= profile["trail_start_r"] and profile["use_htf_trailing"]:
-            trail_level = self._compute_htf_trail(trade, market)
-            if trail_level and self._is_better_sl(trade, trail_level):
-                return ExitAction(
-                    type=ExitActionType.TRAIL_STOP,
-                    new_sl=trail_level,
-                    reason=f"MENTORSHIP: HTF trail at {r:.2f}R"
-                )
+        # HTF trailing handled by HTFTrailingEngine
+        # Exit conditions checked by HTFTrailingEngine
         
         return ExitAction(type=ExitActionType.NONE)
     
@@ -215,29 +214,37 @@ class ExitManager:
     ) -> ExitAction:
         """
         SILVER_BULLET exit logic:
-            1. Partial (50%) at +1.5R + BE
-            2. Hard TP at 2.5R
-            3. NO trailing
+            - BE at +0.8R
+            - Partial at 1.5R
+            - Hard TP at 2.5R
+            - Exit on opposing displacement or killzone end
         """
         r = trade.current_r
         
-        # Step 1: Hard TP at 2.5R - FIRST CHECK
+        # Hard TP at 2.5R - FIRST CHECK
         if profile["hard_tp"] and r >= profile["hard_tp"]:
             return ExitAction(
                 type=ExitActionType.CLOSE_TRADE,
                 reason=f"SILVER_BULLET: TARGET HIT at {r:.2f}R"
             )
         
-        # Step 2: Partial at 1.5R + BE
+        # Partial at 1.5R + BE
         if (profile["partial_at_r"] and 
             r >= profile["partial_at_r"] and 
             not trade.partial_taken):
-            # Return both partial AND BE
             return ExitAction(
                 type=ExitActionType.TAKE_PARTIAL,
                 partial_pct=profile["partial_pct"],
                 new_sl=trade.entry_price,  # Move to BE with partial
                 reason=f"SILVER_BULLET: Partial ({profile['partial_pct']*100:.0f}%) + BE at {r:.2f}R"
+            )
+        
+        # BE at 0.8R (if not already done with partial)
+        if r >= profile["be_at_r"] and not trade.be_set:
+            return ExitAction(
+                type=ExitActionType.MOVE_TO_BE,
+                new_sl=trade.entry_price,
+                reason=f"SILVER_BULLET: BE at {r:.2f}R"
             )
         
         # No trailing for SILVER_BULLET

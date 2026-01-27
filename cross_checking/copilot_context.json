@@ -1,205 +1,201 @@
 {
   "project_name": "NOX_ENGINE",
-  "project_goal": "Professional-grade ICT-based trading decision engine focused on selectivity, risk control, and fat-tail expectancy — not high winrate.",
+  "phase": "STRATEGY_REFINEMENT",
+  "intent": "capture_all_valid_high_quality_trades_without_artificial_restrictions",
 
   "core_philosophy": {
-    "not_a_signal_generator": true,
-    "one_good_trade_is_enough": true,
-    "missing_trades_is_expected": true,
-    "capital_preservation_over_frequency": true,
-    "prop_firm_survivability_first": true
+    "losses_are_natural": true,
+    "breakeven_is_success": true,
+    "missed_good_trades_are_worse_than_losses": true,
+    "do_not_optimize_for_winrate": true,
+    "optimize_for_expectancy_and_R": true
   },
 
-  "engine_layers": {
-    "macro_context": {
-      "purpose": "Narrative bias only (MMXM, HTF intent)",
-      "rules": [
-        "never generates entries",
-        "only provides directional context",
-        "used to block counter-narrative trades"
-      ]
+  "global_constraints": {
+    "minimum_rr": 2.0,
+    "allow_multiple_trades_per_session": true,
+    "no_account_profiles": true,
+    "no_funded_account_rules": true,
+    "no_daily_drawdown_limits": true,
+    "no_trade_frequency_caps": true
+  },
+
+  "market_structure": {
+    "structure_events": [
+      "BOS",
+      "CHoCH",
+      "MSS",
+      "DISPLACEMENT"
+    ],
+
+    "rules": {
+      "structure_is_directional_only": true,
+      "structure_does_not_define_entry": true,
+      "structure_must_precede_pd_arrays": true,
+      "no_structure_no_trade": true
     },
 
-    "time_engine": {
-      "purpose": "Permission to trade",
-      "inputs": ["timestamp_utc"],
-      "outputs": ["session", "killzone", "permission"],
-      "rules": [
-        "no killzone = no trade",
-        "supports UTC, ET, IST",
-        "NY_AM is highest priority but not exclusive"
-      ]
+    "displacement": {
+      "definition": "strong_imbalance_close_away_from_range",
+      "required_for_entries": true,
+      "creates_pd_arrays": true
+    }
+  },
+
+  "liquidity_model": {
+    "external_liquidity": [
+      "PDH",
+      "PDL",
+      "PWH",
+      "PWL",
+      "SessionHigh",
+      "SessionLow"
+    ],
+    "internal_liquidity": [
+      "swing_high",
+      "swing_low",
+      "EQH",
+      "EQL"
+    ],
+
+    "rules": {
+      "liquidity_defines_intent_not_entry": true,
+      "liquidity_must_be_targeted_or_taken": true,
+      "liquidity_sweep_is_not_entry_signal": true
+    }
+  },
+
+  "pd_arrays": {
+    "activation_rules": {
+      "require_displacement": true,
+      "require_pullback": true,
+      "never_enter_on_impulse": true
     },
 
-    "liquidity_engine": {
-      "purpose": "Define what price is targeting",
-      "tracks": [
-        "PDH/PDL",
-        "PWH/PWL",
-        "session highs/lows",
-        "relative EQH/EQL"
-      ],
-      "rules": [
-        "liquidity must exist before structure matters",
-        "liquidity sweep does not equal entry"
-      ]
-    },
-
-    "structure_engine": {
-      "purpose": "Directional confirmation",
-      "detects": [
-        "BOS",
-        "CHoCH",
-        "MSS",
-        "Displacement"
-      ],
-      "rules": [
-        "structure without displacement is ignored",
-        "structure must align with liquidity narrative"
-      ]
-    },
-
-    "pd_array_engine": {
-      "purpose": "Execution location detection only",
-      "detects": [
-        "FVG (BISI/SIBI)",
-        "Order Block",
-        "Breaker Block",
-        "Balanced Price Range",
-        "Rejection Block"
-      ],
-      "rules": [
-        "PD arrays do NOT define bias",
-        "entries only on pullback",
-        "never enter on impulse",
-        "fresh PD arrays have priority"
-      ]
-    },
-
-    "models": {
-      "2024_MENTORSHIP": {
-        "priority": 1,
-        "requires": [
-          "killzone",
-          "liquidity_sweep",
-          "structure_shift",
-          "pd_array_retest"
-        ],
-        "style": "HTF-guided precision entry"
+    "supported_types": {
+      "FVG": {
+        "entry_zone": "50_percent",
+        "use_consequent_encroachment": true
       },
-
-      "SILVER_BULLET": {
-        "priority": 2,
-        "requires": [
-          "specific time window",
-          "liquidity raid",
-          "MSS",
-          "FVG entry"
-        ],
-        "style": "time-based scalping"
+      "OrderBlock": {
+        "must_be_origin_of_displacement": true
       },
-
-      "VENOM": {
-        "priority": 3,
-        "requires": [
-          "initial_balance_defined",
-          "range_sweep",
-          "reversal_confirmation"
-        ],
-        "style": "range expansion reversal"
+      "BreakerBlock": {
+        "requires_failed_order_block": true
       },
-
-      "UNICORN": {
-        "priority": 4,
-        "requires": [
-          "breaker_block",
-          "fvg_overlap",
-          "liquidity_context"
-        ],
-        "style": "rare confluence setup"
+      "BalancedPriceRange": {
+        "mean_reversion_only": true
+      },
+      "RejectionBlock": {
+        "aggressive_entry_allowed": true
       }
     },
 
-    "risk_engine": {
-      "purpose": "Protect account and enforce professional behavior",
-      "rules": [
-        "minimum RR >= 1:2",
-        "SL placed at nearest opposing liquidity",
-        "TP uses trailing logic",
-        "break-even allowed after +1R"
-      ]
-    },
+    "priority_order": [
+      "OrderBlock",
+      "FairValueGap",
+      "BreakerBlock",
+      "BalancedPriceRange",
+      "RejectionBlock"
+    ]
+  },
 
-    "htf_trailing_engine": {
-      "purpose": "Hold winners, exit losers intelligently",
-      "logic": [
-        "trail using HTF PD arrays",
-        "trail to session highs/lows",
-        "do not trail inside noise"
-      ]
+  "models": {
+    "ACTIVE_MODELS": [
+      "2024_MENTORSHIP",
+      "SILVER_BULLET"
+    ],
+
+    "DISABLED_MODELS": [
+      "UNICORN",
+      "VENOM",
+      "MMXM"
+    ],
+
+    "model_logic": {
+      "2024_MENTORSHIP": {
+        "requires": [
+          "liquidity_context",
+          "structure_shift",
+          "pd_array_pullback"
+        ],
+        "min_rr": 2.0,
+        "style": "primary_execution_model"
+      },
+
+      "SILVER_BULLET": {
+        "requires": [
+          "liquidity_taken",
+          "displacement",
+          "fvg_entry"
+        ],
+        "min_rr": 2.0,
+        "style": "precision_addon_model"
+      }
     }
   },
 
-  "performance_expectations": {
-    "expected_winrate": "35-45%",
-    "expected_avg_R": ">= 1.5",
-    "acceptable_trades_per_day": "0-2",
-    "fat_tail_dependency": true
+  "trade_execution": {
+    "entry": {
+      "only_on_pullback": true,
+      "entry_at_pd_array": true
+    },
+
+    "stop_loss": {
+      "use_nearest_opposing_liquidity": true,
+      "never_inside_pd_array": true
+    },
+
+    "take_profit": {
+      "first_target": "recent_swing",
+      "runner_target": "session_high_low",
+      "allow_partial": true
+    }
   },
 
-  "copilot_rules": {
-    "do_not_optimize_for_winrate": true,
+  "trade_management": {
+    "breakeven": {
+      "enabled": true,
+      "trigger_r": 1.0
+    },
+
+    "trailing": {
+      "enabled": true,
+      "logic": "htf_structure_based",
+      "do_not_trail_on_noise": true,
+      "trail_only_after_2R": true
+    }
+  },
+
+  "filtering_policy": {
+    "prefer_false_positive_over_false_negative": true,
+    "skip_only_if": [
+      "no_structure",
+      "no_displacement"
+    ]
+  },
+
+  "evaluation_metrics": {
+    "primary": [
+      "expectancy",
+      "avg_R",
+      "profit_factor"
+    ],
+    "secondary": [
+      "fat_tail_percentage",
+      "MFE_MAE_ratio"
+    ],
+    "explicitly_ignore": [
+      "winrate_optimization",
+      "daily_trade_count"
+    ]
+  },
+
+  "copilot_guidance": {
     "do_not_add_indicators": true,
-    "do_not_create_entries_without_all_layers": true,
-    "favor_skipping_over_forcing_trades": true,
-    "clarity_over_complexity": true
-  },
-
-  "account_profiles": {
-    "FUNDED": {
-      "purpose": "Prop firm account - survival mode",
-      "priority": "capital_preservation",
-      "max_trades_per_day": 2,
-      "max_trades_per_session": 1,
-      "risk_per_trade_pct": "<=0.25",
-      "no_scaling": true,
-      "no_revenge": true,
-      "no_martingale": true,
-      "lock_after_daily_dd": true,
-      "lock_after_total_dd": true,
-      "max_consecutive_losses": 2
-    },
-    "PERSONAL": {
-      "purpose": "Own account - growth mode",
-      "priority": "growth_with_discipline",
-      "max_trades_per_day": 3,
-      "max_trades_per_session": 2,
-      "risk_per_trade_pct": "<=0.5",
-      "scaling_allowed": true,
-      "scale_only_after_r": 1.5,
-      "reentry_allowed": true,
-      "max_consecutive_losses": 3,
-      "lock_after_total_dd": true
-    }
-  },
-
-  "never_do": [
-    "increase risk after losses",
-    "override drawdown locks",
-    "force trades to improve winrate",
-    "add to losing positions",
-    "revenge trade after loss",
-    "ignore consecutive loss limits",
-    "bypass profile restrictions",
-    "scale without profit cushion"
-  ],
-
-  "always_do": [
-    "respect hard trade limits",
-    "enforce BE at 1R",
-    "lock after DD limits hit",
-    "reset daily counters each day",
-    "track consecutive losses",
-    "separate funded vs personal behavior"
-  ]
+    "do_not_add_prediction_logic": true,
+    "do_not_add_account_rules": true,
+    "keep_logic_explicit_and_readable": true,
+    "prefer_clarity_over_complexity": true
+  }
 }

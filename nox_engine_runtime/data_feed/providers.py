@@ -2,7 +2,7 @@
 Data Providers - CME Futures Data Sources
 
 Supported Providers:
-    1. polygon    - Polygon.io (recommended, has futures)
+    1. polygon    - Massive (formerly Polygon.io) (recommended, has futures)
     2. databento  - Databento (professional CME data)
     3. ibkr       - Interactive Brokers TWS API
     4. csv        - Local CSV files (for backtesting)
@@ -13,6 +13,10 @@ Usage:
     
     provider = get_provider("polygon", api_key="YOUR_KEY")
     df = provider.fetch("NQ", "1m", "2026-01-01", "2026-01-10")
+    
+Note: Polygon.io has rebranded as Massive.com on Oct 30, 2025.
+      The SDK has been updated to use 'massive' package.
+      Install: pip install -U massive
 """
 
 import pandas as pd
@@ -69,12 +73,12 @@ class DataProvider(ABC):
 
 
 # =============================================================================
-# POLYGON.IO - Recommended for CME Futures
+# MASSIVE (formerly POLYGON.IO) - Recommended for CME Futures
 # =============================================================================
 
 class PolygonProvider(DataProvider):
     """
-    Polygon.io data provider.
+    Massive (formerly Polygon.io) data provider.
     
     Pros:
         - Full CME futures support (NQ, ES, CL, GC, etc.)
@@ -85,14 +89,14 @@ class PolygonProvider(DataProvider):
         - Requires API key (free tier available)
         - Rate limits on free tier
     
-    Get API key: https://polygon.io/
+    Get API key: https://massive.com/ (formerly polygon.io)
+    Install SDK: pip install -U massive
     """
     
     def __init__(self, api_key: Optional[str]):
         if not api_key:
-            raise ValueError("Polygon requires an API key. Get one at https://polygon.io/")
+            raise ValueError("Massive/Polygon requires an API key. Get one at https://massive.com/")
         self.api_key = api_key
-        self.base_url = "https://api.polygon.io"
     
     def fetch(
         self,
@@ -101,28 +105,36 @@ class PolygonProvider(DataProvider):
         start_date: str,
         end_date: str
     ) -> pd.DataFrame:
+        # Try new massive SDK first, fall back to polygon
         try:
-            from polygon import RESTClient  # type: ignore
+            from massive import RESTClient  # type: ignore
+            client = RESTClient(api_key=self.api_key)
         except ImportError:
-            raise ImportError("Install polygon-api-client: pip install polygon-api-client")
+            try:
+                from polygon import RESTClient  # type: ignore
+                client = RESTClient(self.api_key)
+            except ImportError:
+                raise ImportError("Install massive SDK: pip install -U massive")
         
-        client = RESTClient(self.api_key)
-        
-        # Convert interval to Polygon format
+        # Convert interval to API format
         multiplier, timespan = self._parse_interval(interval)
         
-        # Polygon uses ticker format like "NQ" for futures
-        # For indices, use I:NDX format
+        # Format ticker for API
         ticker = self._format_ticker(symbol)
         
-        aggs = client.get_aggs(
+        print(f"  Fetching from Massive API: {ticker}")
+        
+        # Use list_aggs for pagination support
+        aggs = []
+        for a in client.list_aggs(
             ticker=ticker,
             multiplier=multiplier,
             timespan=timespan,
             from_=start_date,
             to=end_date,
             limit=50000
-        )
+        ):
+            aggs.append(a)
         
         if not aggs:
             raise ValueError(f"No data returned for {symbol}")

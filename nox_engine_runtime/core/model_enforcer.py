@@ -54,11 +54,11 @@ class ModelEnforcer:
     DISABLED_MODELS = ["UNICORN", "VENOM", "MMXM"]
     
     # ═══════════════════════════════════════════════════════════════════════════
-    # HARD TRADE LIMITS (NON-NEGOTIABLE)
+    # HARD TRADE LIMITS (REMOVED per copilot_context)
     # ═══════════════════════════════════════════════════════════════════════════
     
-    MAX_TRADES_PER_SESSION = 1
-    MAX_TRADES_PER_DAY = 2
+    MAX_TRADES_PER_SESSION = None  # Allow multiple
+    MAX_TRADES_PER_DAY = None      # Allow multiple
     
     # ═══════════════════════════════════════════════════════════════════════════
     # MODEL-SPECIFIC RISK PROFILES (v3.0 - Cleaned)
@@ -82,7 +82,7 @@ class ModelEnforcer:
             "be_threshold_r": 1.5,        # BE + Partial at 1.5R
             "partial_at_r": 1.5,          # Take 50% at 1.5R
             "tp_at_r": 2.5,               # Hard TP at 2.5R
-            "min_rr": 1.8,                # ⚠️ STRICT: Min RR = 1.8
+            "min_rr": 2.0,                # ⚠️ STRICT: Min RR = 2.0 (per copilot_context)
             "max_hold_candles": 60,       # 1 hour max
         },
     }

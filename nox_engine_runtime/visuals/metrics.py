@@ -11,11 +11,14 @@ Provides exact measurements for:
     
 Usage:
     from visuals.metrics import calculate_points_metrics, TradeMetrics
-    metrics = calculate_points_metrics(trade_results)
+    metrics = calculate_points_metrics(trade_results, symbol="EURUSD")
 """
 
 from typing import Dict, List, Any, Optional
 from dataclasses import dataclass, field
+
+# Import asset detection
+from analysis.asset_utils import detect_asset_type, format_metric_value
 
 
 @dataclass
@@ -59,6 +62,7 @@ class AggregateMetrics:
     valid_trades: int = 0
     wins: int = 0
     losses: int = 0
+    breakevens: int = 0  # NEW: Track breakeven trades separately
     invalid: int = 0
     
     # Points
@@ -67,6 +71,10 @@ class AggregateMetrics:
     avg_points_risked: float = 0.0
     avg_points_captured: float = 0.0
     max_points_captured: float = 0.0
+    
+    # Pips (for forex - points * 10000)
+    total_pips_captured: float = 0.0
+    avg_pips_captured: float = 0.0
     
     # R-multiples
     total_r: float = 0.0
@@ -175,12 +183,13 @@ def calculate_trade_metrics(trade: Any) -> TradeMetrics:
     )
 
 
-def calculate_points_metrics(trades: List[Any]) -> AggregateMetrics:
+def calculate_points_metrics(trades: List[Any], symbol: str = "EURUSD") -> AggregateMetrics:
     """
     Calculate aggregate metrics across all trades.
     
     Args:
         trades: List of TradeResult objects or dictionaries
+        symbol: Trading symbol (e.g., "EURUSD", "NQ", "BTCUSD") for proper pip/point calculations
     
     Returns:
         AggregateMetrics with complete statistics
@@ -190,6 +199,11 @@ def calculate_points_metrics(trades: List[Any]) -> AggregateMetrics:
     if not trades:
         return metrics
     
+    # Detect asset type and get multiplier
+    asset_info = detect_asset_type(symbol)
+    pip_multiplier = asset_info["multiplier"]
+    unit_name = asset_info["unit"]
+    
     # Process each trade
     trade_metrics = []
     model_data: Dict[str, Dict[str, Any]] = {}
@@ -197,8 +211,8 @@ def calculate_points_metrics(trades: List[Any]) -> AggregateMetrics:
     def get_model_entry(model: str) -> Dict[str, Any]:
         if model not in model_data:
             model_data[model] = {
-                "trades": 0, "wins": 0, "losses": 0,
-                "total_r": 0.0, "points_captured": 0.0,
+                "trades": 0, "wins": 0, "losses": 0, "breakevens": 0,
+                "total_r": 0.0, "points_captured": 0.0, "pips_captured": 0.0,
                 "max_r": 0.0, "mfe_sum": 0.0, "mae_sum": 0.0
             }
         return model_data[model]
@@ -223,6 +237,10 @@ def calculate_points_metrics(trades: List[Any]) -> AggregateMetrics:
         metrics.max_r = max(metrics.max_r, tm.max_r)
         metrics.max_points_captured = max(metrics.max_points_captured, tm.points_captured)
         
+        # Calculate pips/points using asset-specific multiplier
+        pips_captured = tm.points_captured * pip_multiplier
+        metrics.total_pips_captured += pips_captured
+        
         # Excursions - FIXED: use trade's actual MFE/MAE values
         if hasattr(trade, 'mfe') and hasattr(trade, 'mae'):
             mfe = trade.mfe if trade.mfe else tm.max_r
@@ -243,10 +261,13 @@ def calculate_points_metrics(trades: List[Any]) -> AggregateMetrics:
             metrics.avg_r_per_candle += tm.r_per_candle
         metrics.avg_candles_held += tm.candles_held
         
-        # Outcome tracking
+        # Outcome tracking - now includes BREAKEVEN
         if tm.outcome == "WIN":
             metrics.wins += 1
             gross_profit += tm.actual_r
+        elif tm.outcome == "BREAKEVEN":
+            metrics.breakevens += 1
+            # Breakevens don't contribute to gross profit/loss
         elif tm.outcome == "LOSS":
             metrics.losses += 1
             gross_loss += abs(tm.actual_r)
@@ -256,11 +277,14 @@ def calculate_points_metrics(trades: List[Any]) -> AggregateMetrics:
         entry["trades"] += 1
         entry["total_r"] += tm.actual_r
         entry["points_captured"] += tm.points_captured
+        entry["pips_captured"] += pips_captured
         entry["max_r"] = max(entry["max_r"], tm.max_r)
         entry["mfe_sum"] += mfe
         
         if tm.outcome == "WIN":
             entry["wins"] += 1
+        elif tm.outcome == "BREAKEVEN":
+            entry["breakevens"] += 1
         elif tm.outcome == "LOSS":
             entry["losses"] += 1
     
@@ -272,6 +296,9 @@ def calculate_points_metrics(trades: List[Any]) -> AggregateMetrics:
         metrics.avg_mfe = metrics.avg_mfe / metrics.valid_trades
         metrics.avg_mae = metrics.avg_mae / metrics.valid_trades
         
+        # Calculate avg pips
+        metrics.avg_pips_captured = metrics.total_pips_captured / metrics.valid_trades
+        
         # Capture efficiency averaged over wins only
         if metrics.wins > 0:
             metrics.avg_capture_efficiency = metrics.avg_capture_efficiency / metrics.wins
@@ -281,14 +308,19 @@ def calculate_points_metrics(trades: List[Any]) -> AggregateMetrics:
             metrics.avg_r_per_candle = 0
         metrics.avg_candles_held = metrics.avg_candles_held / metrics.valid_trades
         
-        # Win rate and expectancy
-        metrics.win_rate = (metrics.wins / metrics.valid_trades) * 100
+        # Win rate - only actual wins count, breakevens are separate
+        # Using wins + losses as denominator (excluding breakevens from win% calc)
+        decisive_trades = metrics.wins + metrics.losses
+        if decisive_trades > 0:
+            metrics.win_rate = (metrics.wins / decisive_trades) * 100
+        else:
+            metrics.win_rate = 0
         
         if metrics.wins > 0 and metrics.losses > 0:
             avg_win = gross_profit / metrics.wins
             avg_loss = gross_loss / metrics.losses
-            win_pct = metrics.wins / metrics.valid_trades
-            loss_pct = metrics.losses / metrics.valid_trades
+            win_pct = metrics.wins / decisive_trades
+            loss_pct = metrics.losses / decisive_trades
             metrics.expectancy = (win_pct * avg_win) - (loss_pct * avg_loss)
             metrics.profit_factor = gross_profit / gross_loss if gross_loss > 0 else float('inf')
         
@@ -299,20 +331,25 @@ def calculate_points_metrics(trades: List[Any]) -> AggregateMetrics:
     # Model breakdown
     for model, data in model_data.items():
         if data["trades"] > 0:
+            decisive = data["wins"] + data["losses"]
             metrics.by_model[model] = {
                 "trades": data["trades"],
                 "wins": data["wins"],
                 "losses": data["losses"],
-                "win_rate": (data["wins"] / data["trades"]) * 100 if data["trades"] > 0 else 0,
+                "breakevens": data["breakevens"],
+                "win_rate": (data["wins"] / decisive) * 100 if decisive > 0 else 0,
                 "avg_r": data["total_r"] / data["trades"],
                 "max_r": data["max_r"],
                 "total_points": data["points_captured"],
+                "total_pips": data["pips_captured"],
                 "avg_mfe": data["mfe_sum"] / data["trades"]
             }
     
     # Round values
-    metrics.avg_points_risked = round(metrics.avg_points_risked, 4)
-    metrics.avg_points_captured = round(metrics.avg_points_captured, 4)
+    metrics.avg_points_risked = round(metrics.avg_points_risked, 6)
+    metrics.avg_points_captured = round(metrics.avg_points_captured, 6)
+    metrics.total_pips_captured = round(metrics.total_pips_captured, 2)
+    metrics.avg_pips_captured = round(metrics.avg_pips_captured, 2)
     metrics.avg_r = round(metrics.avg_r, 2)
     metrics.avg_mfe = round(metrics.avg_mfe, 2)
     metrics.avg_mae = round(metrics.avg_mae, 2)
@@ -407,27 +444,27 @@ def calculate_session_metrics(
     return result
 
 
-def print_metrics_report(metrics: AggregateMetrics):
+def print_metrics_report(metrics: AggregateMetrics, symbol: str = "EURUSD"):
     """Print formatted metrics report"""
+    # Detect asset type for proper labeling
+    asset_info = detect_asset_type(symbol)
+    asset_type = asset_info["asset_type"]
+    unit_name = asset_info["unit"]
+    pip_multiplier = asset_info["multiplier"]
+    
     print("\n" + "=" * 70)
-    print("  📐 POINTS & METRICS ANALYSIS")
+    print(f"  📐 POINTS & {unit_name.upper()} ANALYSIS ({asset_type.upper()})")
     print("=" * 70)
     
     print(f"\n  📊 TRADE OVERVIEW:")
     print(f"     Total Trades: {metrics.total_trades}")
-    print(f"     Valid Trades: {metrics.valid_trades}")
-    print(f"     Wins: {metrics.wins} | Losses: {metrics.losses} | Invalid: {metrics.invalid}")
-    print(f"     Win Rate: {metrics.win_rate}%")
-    
-    print(f"\n  💰 POINTS ANALYSIS (Raw Price Movement):")
-    print(f"     Total Points Risked: {metrics.total_points_risked:.2f}")
-    print(f"     Total Points Captured: {metrics.total_points_captured:.2f}")
-    print(f"     Avg Points Risked: {metrics.avg_points_risked:.4f}")
-    print(f"     Avg Points Captured: {metrics.avg_points_captured:.4f}")
-    print(f"     Max Points Captured: {metrics.max_points_captured:.4f}")
+    print(f"     Avg {unit_name.title()} Captured: {metrics.avg_pips_captured:.2f} {unit_name}/trade")
+    print(f"     Total Points Risked: {metrics.total_points_risked:.6f}")
+    print(f"     Avg Points Risked: {metrics.avg_points_risked:.6f} ({format_metric_value(metrics.avg_points_risked, asset_info)})")
+    print(f"     Max {unit_name.title()} Captured: {format_metric_value(metrics.max_points_captured, asset_info)}")
     
     # Calculate R-adjusted P&L (what you'd make with fixed position sizing)
-    r_adjusted_pnl = metrics.total_r * metrics.avg_points_risked
+    r_adjusted_units = metrics.total_r * (metrics.avg_points_risked * pip_multiplier)
     
     print(f"\n  📐 R-MULTIPLE ANALYSIS (Risk-Normalized):")
     print(f"     Total R: {metrics.total_r:.2f}")
@@ -435,16 +472,15 @@ def print_metrics_report(metrics: AggregateMetrics):
     print(f"     Max R: {metrics.max_r:.2f}")
     print(f"     Expectancy: {metrics.expectancy:.2f} R/trade")
     print(f"     Profit Factor: {metrics.profit_factor:.2f}")
-    print(f"     R-Adjusted P&L: {r_adjusted_pnl:.2f} points (if equal risk sizing)")
+    print(f"     R-Adjusted P&L: {r_adjusted_units:.2f} {unit_name} (if equal risk sizing)")
     
-    # Explain discrepancy if significant
-    if abs(metrics.total_points_captured - r_adjusted_pnl) > abs(r_adjusted_pnl * 0.1):
-        print(f"\n  ⚠️  POINTS vs R DISCREPANCY:")
-        print(f"     Raw points shows {metrics.total_points_captured:.2f}")
-        print(f"     R-adjusted shows {r_adjusted_pnl:.2f}")
-        print(f"     Reason: Variable position sizes across trades")
-        print(f"     → Use R-multiples for system quality assessment")
-        print(f"     → Use fixed % risk per trade for consistent P&L")
+    # Explain pips vs R relationship
+    print(f"\n  💡 {unit_name.upper()} vs R INTERPRETATION:")
+    print(f"     Actual {unit_name} captured: {metrics.total_pips_captured:.2f}")
+    print(f"     R-adjusted {unit_name}: {r_adjusted_units:.2f}")
+    print(f"     → {unit_name.title()} depend on trade risk size (SL distance)")
+    print(f"     → R-multiples normalize for consistent evaluation")
+    print(f"     → Use R for system quality, {unit_name} for position sizing")
     
     print(f"\n  📈 EXCURSION ANALYSIS:")
     print(f"     Avg MFE: {metrics.avg_mfe:.2f}R")
@@ -461,7 +497,8 @@ def print_metrics_report(metrics: AggregateMetrics):
         # Filter out None keys and sort by model name
         valid_models = {k: v for k, v in metrics.by_model.items() if k is not None}
         for model, data in sorted(valid_models.items()):
-            print(f"     {model}: {data['win_rate']:.1f}% WR | {data['avg_r']:.2f} Avg R | {data['total_points']:.2f} pts")
+            be_str = f" | BE: {data.get('breakevens', 0)}" if data.get('breakevens', 0) > 0 else ""
+            print(f"     {model}: {data['win_rate']:.1f}% WR | {data['avg_r']:.2f} Avg R | {data.get('total_pips', 0):.2f} {unit_name}{be_str}")
     
     # Position Sizing Calculator
     print(f"\n  💵 POSITION SIZING CALCULATOR:")
@@ -496,12 +533,15 @@ def get_metrics_dict(metrics: AggregateMetrics) -> Dict[str, Any]:
         "valid_trades": metrics.valid_trades,
         "wins": metrics.wins,
         "losses": metrics.losses,
+        "breakevens": metrics.breakevens,
         "invalid": metrics.invalid,
         "win_rate": metrics.win_rate,
         "total_points_risked": metrics.total_points_risked,
         "total_points_captured": metrics.total_points_captured,
+        "total_pips_captured": metrics.total_pips_captured,
         "avg_points_risked": metrics.avg_points_risked,
         "avg_points_captured": metrics.avg_points_captured,
+        "avg_pips_captured": metrics.avg_pips_captured,
         "max_points_captured": metrics.max_points_captured,
         "total_r": metrics.total_r,
         "avg_r": metrics.avg_r,

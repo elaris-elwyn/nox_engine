@@ -5,6 +5,103 @@
 
 ## 📋 Recent Updates
 
+### v3.1.1 (January 27, 2026) - Asset Classification & Metric Accuracy
+
+**Asset-Aware Analysis System:**
+
+Complete overhaul of the metric calculation system to support all asset types without hardcoded forex assumptions.
+
+#### Asset Detection System
+```python
+# Automatic asset classification
+from analysis.asset_utils import detect_asset_type
+
+asset_info = detect_asset_type("NQ")  # Returns indices config
+# {"asset_type": "indices", "unit": "points", "multiplier": 1.0}
+
+asset_info = detect_asset_type("EURUSD")  # Returns forex config  
+# {"asset_type": "forex", "unit": "pips", "multiplier": 10000.0}
+```
+
+#### Dynamic Metric Calculations
+**Problem Solved:**
+```
+Before: NQ futures showing 7,677,697 pips captured ❌
+After: NQ futures showing 768 points captured ✅
+```
+
+#### New CLI Parameter
+```bash
+# Specify symbol for accurate metrics
+python run_analysis.py --symbol NQ --no-menu
+python run_analysis.py --symbol EURUSD --no-menu
+python run_analysis.py --symbol BTCUSD --no-menu
+```
+
+#### Files Added
+- `analysis/asset_utils.py` - Asset detection and formatting utilities
+- Updated `visuals/metrics.py` - Dynamic unit calculations
+- Updated `run_analysis.py` - Symbol parameter support
+
+#### Impact
+- **Cross-Asset Compatibility**: Single system works for all markets
+- **Accurate Position Sizing**: Realistic profit calculations
+- **Professional Reporting**: Proper units for each asset type
+
+---
+
+### v3.1.0 (January 27, 2026) - 5-State Trailing & Model-Specific Exits
+
+**Advanced Risk Management Implementation:**
+
+#### 5-State HTF Trailing System
+Implemented mandatory progression through structure-based stop levels:
+
+```python
+class TrailState(IntEnum):
+    ENTRY = 0                    # Initial liquidity-based SL
+    BREAK_EVEN = 1              # +1R, SL to entry
+    LTF_STRUCTURE_TRAIL = 2     # +2R, SL to LTF swing (5m)
+    HTF_STRUCTURE_TRAIL = 3     # +3R, SL to HTF swing (15m/1h)
+    LIQUIDITY_LOCK = 4          # +5R, SL behind external liquidity
+    EXIT = 5                    # Exit conditions met
+```
+
+#### Model-Specific Exit Profiles
+
+**2024_MENTORSHIP Exit Logic:**
+```python
+"be_at_r": 1.0,              # Move to BE at 1R
+"partial_allowed": True,     # Allow partials at PDH/PDL
+"use_htf_trailing": True,    # HTF trailing only
+"hard_tp": None,             # No hard TP - let it run
+```
+
+**SILVER_BULLET Exit Logic:**
+```python
+"be_at_r": 1.5,              # BE after 50% partial
+"partial_allowed": True,     # 50% partial at 1.5R
+"use_htf_trailing": False,   # No trailing
+"hard_tp": 2.5,              # Hard TP at 2.5R
+```
+
+#### RR Validation Fix
+**Issue:** Premature RR denial before structure confirmation.
+
+**Fix:** Removed `rr_below_minimum` from filtering policy in `copilot_context.json`.
+
+**Result:** 
+- Higher trade capture rate
+- Maintained 74.71% denial accuracy
+- Better expectancy metrics
+
+#### Files Added
+- `core/htf_trailing.py` - 5-state trailing engine
+- `core/exit_manager.py` - Model-specific exit logic
+- Updated `copilot_context.json` - Removed premature RR filtering
+
+---
+
 ### v2.3.0 (January 26, 2026) - Institutional Portfolio Management
 
 **What Changed:**

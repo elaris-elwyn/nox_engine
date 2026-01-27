@@ -32,6 +32,7 @@ class ModelStats:
     trades: int = 0
     wins: int = 0
     losses: int = 0
+    breakevens: int = 0  # NEW: Track breakevens separately
     invalid: int = 0
     
     # R-Multiple metrics
@@ -153,6 +154,9 @@ class ModelPerformanceAnalyzer:
             if outcome == "WIN":
                 stats.wins += 1
                 gross_profit += actual_r
+            elif outcome == "BREAKEVEN":
+                stats.breakevens += 1
+                # Breakevens don't add to profit/loss (actual_r ~ 0)
             elif outcome == "LOSS":
                 stats.losses += 1
                 gross_loss += abs(actual_r)
@@ -190,7 +194,10 @@ class ModelPerformanceAnalyzer:
                 stats.r_distribution["losses"] += 1
         
         # Calculate derived metrics
-        valid_trades = stats.wins + stats.losses
+        # valid_trades = all trades except INVALID
+        valid_trades = stats.wins + stats.losses + stats.breakevens
+        # decisive_trades = trades with a clear win/loss outcome (for win rate calc)
+        decisive_trades = stats.wins + stats.losses
         
         if valid_trades > 0:
             stats.total_r = total_r
@@ -199,7 +206,12 @@ class ModelPerformanceAnalyzer:
             stats.avg_mae = round(total_mae / valid_trades, 2)
             stats.avg_candles_held = round(total_candles / valid_trades, 1)
             stats.avg_trailing_moves = round(total_trailing / valid_trades, 2)
-            stats.winrate = round(stats.wins / valid_trades * 100, 2)
+            
+            # Win rate excludes breakevens (only decisive trades count)
+            if decisive_trades > 0:
+                stats.winrate = round(stats.wins / decisive_trades * 100, 2)
+            else:
+                stats.winrate = 0.0
             
             # Expectancy = (Win% × Avg Win) - (Loss% × Avg Loss)
             if stats.wins > 0 and stats.losses > 0:
@@ -233,6 +245,7 @@ class ModelPerformanceAnalyzer:
                 "trades": stats.trades,
                 "wins": stats.wins,
                 "losses": stats.losses,
+                "breakevens": stats.breakevens,
                 "invalid": stats.invalid,
                 "winrate": stats.winrate,
                 "avg_R": stats.avg_r,
@@ -248,6 +261,7 @@ class ModelPerformanceAnalyzer:
                 "trades": self.overall_stats.trades,
                 "wins": self.overall_stats.wins,
                 "losses": self.overall_stats.losses,
+                "breakevens": self.overall_stats.breakevens,
                 "invalid": self.overall_stats.invalid,
                 "winrate": self.overall_stats.winrate,
                 "avg_R": self.overall_stats.avg_r,
@@ -287,9 +301,10 @@ class ModelPerformanceAnalyzer:
         print(f"  {header}")
         print(f"{'-' * 40}")
         
-        # Basic metrics
-        print(f"  Trades: {stats.trades} (W: {stats.wins} | L: {stats.losses} | Invalid: {stats.invalid})")
-        print(f"  Win Rate: {stats.winrate}%")
+        # Basic metrics - now includes breakevens
+        be_str = f" | BE: {stats.breakevens}" if stats.breakevens > 0 else ""
+        print(f"  Trades: {stats.trades} (W: {stats.wins} | L: {stats.losses}{be_str} | Invalid: {stats.invalid})")
+        print(f"  Win Rate: {stats.winrate}% (excludes breakevens)")
         
         # R metrics
         print(f"\n  📐 R-Multiple Analysis:")

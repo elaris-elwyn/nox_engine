@@ -83,17 +83,20 @@ class NOXAnalyzer:
         self,
         log_file: str = "nox_log.json",
         candles_file: Optional[str] = None,
-        min_rr: float = 2.0
+        min_rr: float = 2.0,
+        symbol: str = "EURUSD"
     ):
         """
         Args:
             log_file: Path to nox_log.json
             candles_file: Path to candles CSV (optional, extracts from log if not provided)
             min_rr: Minimum Risk:Reward for valid trades
+            symbol: Trading symbol for proper pip/point calculations
         """
         self.log_file = log_file
         self.candles_file = candles_file
         self.min_rr = min_rr
+        self.symbol = symbol
         
         self.decisions: List[Dict] = []
         self.candles: List[Dict] = []
@@ -562,8 +565,8 @@ class NOXAnalyzer:
             print("   pip install matplotlib mplfinance openpyxl pandas")
             return
         
-        metrics = calculate_points_metrics(self.allowed_results)  # type: ignore[misc]
-        print_metrics_report(metrics)  # type: ignore[misc]
+        metrics = calculate_points_metrics(self.allowed_results, self.symbol)  # type: ignore[misc]
+        print_metrics_report(metrics, self.symbol)  # type: ignore[misc]
 
 
 def main():
@@ -598,6 +601,11 @@ def main():
         help="Output file for export (default: analysis_results.json)"
     )
     parser.add_argument(
+        "--symbol", "-s",
+        default="EURUSD",
+        help="Trading symbol for proper pip/point calculations (default: EURUSD)"
+    )
+    parser.add_argument(
         "--no-menu",
         action="store_true",
         help="Skip interactive menu (just show report)"
@@ -609,7 +617,8 @@ def main():
     analyzer = NOXAnalyzer(
         log_file=args.log,
         candles_file=args.candles,
-        min_rr=args.min_rr
+        min_rr=args.min_rr,
+        symbol=args.symbol
     )
     
     try:

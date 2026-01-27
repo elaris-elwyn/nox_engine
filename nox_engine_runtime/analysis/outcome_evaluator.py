@@ -786,18 +786,29 @@ class OutcomeEvaluator:
             # ========================================
             if price_vs_sl <= 0:
                 state = TradeState.EXITED
-                
-                # Determine outcome based on state when stopped
-                if max_r >= 2.0:
-                    outcome = "WIN"
-                elif max_r >= 1.0:
-                    outcome = "WIN"  # Breakeven or small win
-                    exit_reason = "breakeven_stop"
-                else:
-                    outcome = "LOSS"
-                
                 exit_price = current_sl
                 exit_idx = i
+                
+                # Determine outcome based on where we exited
+                # Calculate actual_r at exit point
+                if direction == "bullish":
+                    exit_r = (exit_price - entry_price) / risk
+                else:
+                    exit_r = (entry_price - exit_price) / risk
+                
+                # Classify outcome based on actual exit R, not max_r
+                if exit_r > 0.1:  # Small profit threshold
+                    outcome = "WIN"
+                    if trailing_moves > 1:
+                        exit_reason = "trailing_stop_hit"
+                    else:
+                        exit_reason = "profit_stop_hit"
+                elif abs(exit_r) <= 0.1:  # Near breakeven
+                    outcome = "BREAKEVEN"
+                    exit_reason = "breakeven_stop_hit"
+                else:
+                    outcome = "LOSS"
+                    exit_reason = "initial_stop_hit"
                 if trailing_moves > 1:
                     exit_reason = "trailing_stop_hit"
                 elif trailing_moves == 1:
@@ -854,22 +865,30 @@ class OutcomeEvaluator:
         # ========================================
         # CALCULATE ACTUAL R ACHIEVED
         # ========================================
-        if outcome == "WIN":
-            if exit_reason == "session_target_reached":
-                actual_r = abs(exit_price - entry_price) / risk
-            elif exit_reason in ["trailing_stop_hit", "breakeven_stop_hit"]:
-                actual_r = abs(exit_price - entry_price) / risk
-            else:
-                # Use max_r for end_of_data or other cases
-                actual_r = max_r
-                # FIX: Calculate exit_price based on actual_r to match R-multiple
-                if direction == "bullish":
-                    exit_price = entry_price + (actual_r * risk)
-                else:
-                    exit_price = entry_price - (actual_r * risk)
+        # Calculate actual R from the exit price
+        if direction == "bullish":
+            actual_r = (exit_price - entry_price) / risk
         else:
-            actual_r = -1.0  # Full loss
-            # exit_price stays at current_sl (where stopped out)
+            actual_r = (entry_price - exit_price) / risk
+        
+        # For end_of_data, use the last price as exit
+        if exit_reason == "end_of_data" and outcome == "LOSS":
+            # If we never exited, assume last candle close as exit
+            last_close = self.candles[-1]["close"]
+            if direction == "bullish":
+                actual_r = (last_close - entry_price) / risk
+            else:
+                actual_r = (entry_price - last_close) / risk
+            exit_price = last_close
+            
+            # Re-evaluate outcome based on actual_r
+            if actual_r > 0.1:
+                outcome = "WIN"
+            elif actual_r >= -0.1:
+                outcome = "BREAKEVEN"
+            else:
+                outcome = "LOSS"
+                actual_r = -1.0  # Cap loss at 1R (stop loss)
         
         # Get exit timestamp
         exit_timestamp = self.candles[exit_idx].get("timestamp", "")

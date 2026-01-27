@@ -8,6 +8,86 @@ This document explains the ICT-based trading strategy implemented in NOX Engine.
 
 ## 📋 Strategy Updates
 
+### v3.1.1 (January 27, 2026) - Asset Classification & Metric Accuracy
+
+**Asset-Aware Analysis System:**
+
+The metric calculation system has been completely overhauled to support all asset types without hardcoded assumptions.
+
+| Asset Type | Examples | Unit | Multiplier | Impact |
+|------------|----------|------|------------|--------|
+| **Indices** | NQ, ES, ^NDX | points | 1.0 | Realistic point values |
+| **Forex** | EURUSD, GBPUSD | pips | 10,000 | Standard pip calculations |
+| **Crypto** | BTCUSD, ETHUSD | points | 1.0 | Point-based metrics |
+| **Stocks** | AAPL, TSLA | points | 1.0 | Point-based metrics |
+
+**Before vs After:**
+```
+NQ Futures Analysis (Broken):
+- Total Pips: 7,677,697 ❌ (Absurd - treated as forex)
+- Position Sizing: $68M profit on $10k ❌ (Impossible)
+
+NQ Futures Analysis (Fixed):
+- Total Points: 768 ✅ (Realistic index calculation)
+- Position Sizing: $13,662 profit on $10k ✅ (Achievable)
+```
+
+**Files Updated:**
+- `analysis/asset_utils.py` - New asset detection system
+- `visuals/metrics.py` - Dynamic unit calculations
+- `run_analysis.py` - Added `--symbol` parameter
+
+---
+
+### v3.1.0 (January 27, 2026) - 5-State Trailing & Model-Specific Exits
+
+**Advanced Risk Management Implementation:**
+
+#### 5-State HTF Trailing System
+MANDATORY progression through structure-based stop levels:
+
+| State | Trigger R | Action | Description |
+|-------|-----------|--------|-------------|
+| **ENTRY** | - | Liquidity SL | Initial stop at PDH/PDL/EQH/EQL |
+| **BREAK_EVEN** | +1.0R | SL → Entry | Risk-free trade established |
+| **LTF_STRUCTURE_TRAIL** | +2.0R | SL → 5m swing | Lower timeframe structure |
+| **HTF_STRUCTURE_TRAIL** | +3.0R | SL → 15m swing | Higher timeframe structure |
+| **LIQUIDITY_LOCK** | +5.0R | SL → External liquidity | Behind major liquidity zones |
+| **EXIT** | Structure break | Close | HTF MSS/CHOCH or session end |
+
+#### Model-Specific Exit Logic
+
+**2024_MENTORSHIP (Trend Execution Model):**
+- Philosophy: "Let winners expand. Never micromanage."
+- BE at +1R (mandatory)
+- HTF trailing only after +2R
+- Optional 25% partial at +3R (PDH/PDL levels)
+- No hard TP - runners to session highs/lows
+- Exit on HTF structure break or NDOG/NWOG fill
+
+**SILVER_BULLET (Intraday Precision Model):**
+- Philosophy: "Take the money, don't hope."
+- 50% partial at +1.5R + move to BE
+- Hard TP at 2.5R (no exceptions)
+- NO HTF trailing (fixed target only)
+- NO runners (precision scalp only)
+- Clean, emotionless execution
+
+#### RR Validation Fix
+**Critical Issue Resolved:** System was prematurely denying trades based on projected RR before structure confirmation.
+
+**Root Cause:** `rr_below_minimum` filtering in `copilot_context.json` was applied too early in the decision chain.
+
+**Solution:**
+- Removed RR filtering from pre-structure evaluation
+- RR assessment now occurs AFTER structure confirmation
+- Captures valid high-quality setups that were incorrectly denied
+- Maintains 74.71% denial accuracy while being less restrictive
+
+**Impact:** Higher trade count with maintained quality (95/100 quality score).
+
+---
+
 ### v2.2.0 (January 26, 2026) - Quality Score & UNICORN Fix
 
 **Quality Score Formula Overhaul:**

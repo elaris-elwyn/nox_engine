@@ -4,10 +4,10 @@ NOX ENGINE v3.1 - Main Entry Point
 A deterministic market observer that thinks like ICT but behaves like software.
 
 Features:
-- Account Profile System (FUNDED vs PERSONAL)
+- Removed Account Profile System (per copilot_context)
 - Locked model set (2024_MENTORSHIP, SILVER_BULLET)
-- Hard trade limits (1 per session, 2 per day)
-- Profile-aware risk management
+- Allow multiple trades per session
+- No trade limits or DD restrictions
 
 This is exactly how:
 - Prop firms validate traders
@@ -28,33 +28,10 @@ from data_feed.fetch_historical import fetch_historical_data
 from data_feed.replay_engine import ReplayEngine
 from visualize_replay import print_decision_summary
 
-# Account Profile System (now in core/)
-from core.account_profile import (
-    AccountProfile,
-    select_account_profile,
-    build_funded_profile,
-    build_personal_profile,
-)
-from core.risk_engine import RiskEngine
+# Removed Account Profile System (per copilot_context)
 
 
 def main():
-    # ============== ACCOUNT PROFILE SELECTION ==============
-    print("\n" + "=" * 70)
-    print("  NOX ENGINE v3.1 - Account Profile System")
-    print("=" * 70)
-    
-    # Simple selection: FUNDED or PERSONAL + params
-    profile = select_account_profile()
-    risk_engine = RiskEngine(profile)
-    
-    print(f"\n✅ Profile Loaded: {profile.profile_type.value}")
-    print(f"   Account Size: ${profile.account_size:,.0f}")
-    print(f"   Risk Per Trade: {profile.risk_per_trade_pct}%")
-    print(f"   Max Trades/Day: {profile.max_trades_per_day}")
-    print(f"   Daily DD Limit: {profile.daily_dd_pct}%")
-    print(f"   Total DD Limit: {profile.total_dd_pct}%")
-    
     # ============== CONFIGURATION ==============
     # FSM Mode: "strict" | "combined" | "legacy"
     # - strict: Full FSM sequence required
@@ -70,18 +47,30 @@ def main():
     
     # Data Provider Configuration
     # Options: "polygon", "databento", "ibkr", "csv", "yahoo"
-    # Set API key via: export NOX_API_KEY=your_key
-    DATA_PROVIDER = "yahoo"  # Change to "polygon" for CME futures
+    # Polygon/Massive: Best for futures, 15m candles, 2+ years history
+    # Yahoo: Limited to recent history, indices only
+    DATA_PROVIDER = "polygon"  # Using Massive SDK (formerly Polygon.io)
+    
+    # API Key (set via env or hardcode here)
+    import os
+    os.environ["NOX_API_KEY"] = "vqnJ0rSaeFslVScaGHw3gASaaPPXE6E4"
     
     # Symbol Configuration
     # Yahoo: ^NDX, ^GSPC, BTC-USD (indices only, no futures)
-    # Polygon/Databento/IBKR: NQ, ES, CL, GC, YM (actual CME futures)
-    SYMBOL = "^NDX"
+    # Polygon/Massive: NQ, ES, CL, GC, YM, BTC, ETH (futures + crypto)
+    # For futures on Polygon: Use format like "NQM24" or index "I:NDX"
+    #Indices: I:NDX, I:SPX, I:DJI, I:VIX
+    #Crypto: X:BTCUSD, X:ETHUSD
+    #Forex: C:EURUSD, C:GBPUSD
+    #Stocks: AAPL, TSLA, etc.
+    #Futures: O:NQM25 (options on NQ June 2025)
+
+    SYMBOL = "C:EURUSD"  # Nasdaq 100 Index on Polygon
     INTERVAL = "15m"       # Candle interval: 1m, 5m, 15m, 30m, 1h, 1d
     
-    # Date Range
-    START_DATE = "2025-12-15"   # Format: "YYYY-MM-DD"
-    END_DATE = "2026-01-15"     # Format: "YYYY-MM-DD"
+    # Date Range - Using Polygon for extended history
+    START_DATE = "2025-01-01"   # Format: "YYYY-MM-DD"
+    END_DATE = "2025-03-31"     # Format: "YYYY-MM-DD"
     
     # VENOM Model: Opening Range Duration (minutes)
     RANGE_MINUTES = 90    # 90 = first 90 minutes (9:30-11:00 AM ET)
@@ -93,7 +82,7 @@ def main():
     print("  NOX ENGINE - Time-Based Trading Automation System")
     print("  'Observe patiently, execute only when all conditions align'")
     print("-" * 70)
-    print(f"  Profile: {profile.profile_type.value} | Mode: {FSM_MODE.upper()}")
+    print(f"  Mode: {FSM_MODE.upper()}")
     print(f"  Symbol: {SYMBOL} | Interval: {INTERVAL} | TZ: {TIMEZONE_MODE}")
     print(f"  Date Range: {START_DATE} to {END_DATE}")
     print("=" * 70 + "\n")
@@ -117,9 +106,7 @@ def main():
         confidence_engine=confidence_engine,
         logger=logger,
         fsm_mode=FSM_MODE,
-        range_minutes=RANGE_MINUTES,
-        account_profile=profile,      # v3.1: Pass account profile
-        risk_engine=risk_engine       # v3.1: Pass risk engine
+        range_minutes=RANGE_MINUTES
     )
 
     # Create processor
@@ -145,24 +132,6 @@ def main():
     
     # Print summary
     print_decision_summary(logger.logs)
-    
-    # v3.1: Print Risk Engine Status
-    print("\n" + "=" * 60)
-    print("  RISK ENGINE STATUS")
-    print("-" * 60)
-    status = risk_engine.get_status()
-    print(f"  Profile: {status['profile_type']}")
-    print(f"  Daily P&L: {status['daily']['pnl_pct']:.2f}%")
-    print(f"  Total P&L: {status['total']['pnl_pct']:.2f}%")
-    print(f"  Trades Today: {status['daily']['trades']}/{status['daily']['max_trades']}")
-    print(f"  Consecutive Losses: {status['daily']['consecutive_losses']}")
-    if status['is_globally_locked']:
-        print(f"  ⚠️ GLOBALLY LOCKED: {status['global_lock_reason']}")
-    elif status['daily']['is_locked']:
-        print(f"  ⚠️ DAILY LOCKED: {status['daily']['lock_reason']}")
-    else:
-        print(f"  ✅ UNLOCKED - Ready for trading")
-    print("=" * 60)
     
     print("\n✅ Replay complete. Check nox_log.json for full audit trail.")
 

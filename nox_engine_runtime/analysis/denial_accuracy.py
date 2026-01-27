@@ -45,8 +45,12 @@ class DenialStats:
     """Statistics for denial accuracy analysis"""
     total_denied: int = 0
     would_have_lost: int = 0
-    would_have_won: int = 0
+    would_have_won: int = 0  # Only counts trades >= min_rr
     would_have_been_invalid: int = 0
+    below_min_rr: int = 0  # NEW: Trades that won but didn't meet 2R minimum
+    
+    # Minimum R threshold for counting as "missed win"
+    min_rr_threshold: float = 2.0
     
     # By denial reason
     by_reason: Optional[Dict[str, Dict[str, int]]] = None
@@ -94,21 +98,25 @@ class DenialAccuracyEvaluator:
         self.stats: Optional[DenialStats] = None
         self.denied_results: List[Any] = []
     
-    def analyze(self, denied_trade_results: List[Any], decisions: Optional[List[Dict]] = None) -> DenialStats:
+    def analyze(self, denied_trade_results: List[Any], decisions: Optional[List[Dict]] = None, min_rr: float = 2.0) -> DenialStats:
         """
         Analyze denied trade outcomes.
         
         v2.0: Now tracks TIER-specific denial accuracy!
+        v2.1: Only counts trades >= min_rr as "missed wins"
         
         Args:
             denied_trade_results: List of TradeResult from OutcomeEvaluator.evaluate_denied_trades()
             decisions: Original decisions list (for denial reasons)
+            min_rr: Minimum R-multiple to count as a "missed win" (default 2.0)
+                    Trades that won but achieved < min_rr are counted as "correctly denied"
         
         Returns:
             DenialStats with accuracy metrics including tier breakdown
         """
         self.denied_results = denied_trade_results
         self.stats = DenialStats()
+        self.stats.min_rr_threshold = min_rr
         self.stats.by_model = {}
         self.stats.by_reason = {}
         
@@ -156,10 +164,27 @@ class DenialAccuracyEvaluator:
                 tier_key = None
             
             # Categorize outcome
-            if outcome == "WIN":
+            # v2.1: Only count as "missed win" if max_r >= min_rr threshold
+            # Trades that won but didn't meet 2R minimum = correctly denied
+            max_r = result.max_r if hasattr(result, "max_r") else result.get("max_r", 0)
+            
+            if outcome == "WIN" and max_r >= min_rr:
+                # This was a quality trade we missed
                 self.stats.would_have_won += 1
                 if tier_key:
                     tier_key["wins"] += 1
+            elif outcome == "WIN" and max_r < min_rr:
+                # Won but didn't meet minimum RR - correctly denied
+                self.stats.below_min_rr += 1
+                self.stats.would_have_lost += 1  # Count as "correct denial"
+                if tier_key:
+                    tier_key["losses"] += 1
+            elif outcome == "BREAKEVEN":
+                # Breakeven = correctly denied (no profit)
+                self.stats.below_min_rr += 1
+                self.stats.would_have_lost += 1
+                if tier_key:
+                    tier_key["losses"] += 1
             elif outcome == "LOSS":
                 self.stats.would_have_lost += 1
                 if tier_key:
@@ -171,10 +196,16 @@ class DenialAccuracyEvaluator:
             # Track by model
             if self.stats.by_model is not None:
                 if model not in self.stats.by_model:
-                    self.stats.by_model[model] = {"wins": 0, "losses": 0, "invalid": 0}
+                    self.stats.by_model[model] = {"wins": 0, "losses": 0, "below_rr": 0, "invalid": 0}
                 
-                if outcome == "WIN":
+                if outcome == "WIN" and max_r >= min_rr:
                     self.stats.by_model[model]["wins"] += 1
+                elif outcome == "WIN" and max_r < min_rr:
+                    self.stats.by_model[model]["below_rr"] += 1
+                    self.stats.by_model[model]["losses"] += 1
+                elif outcome == "BREAKEVEN":
+                    self.stats.by_model[model]["below_rr"] += 1
+                    self.stats.by_model[model]["losses"] += 1
                 elif outcome == "LOSS":
                     self.stats.by_model[model]["losses"] += 1
                 else:
@@ -254,18 +285,21 @@ class DenialAccuracyEvaluator:
         print("=" * 70)
         
         print(f"\n  Question: Was NOX correct to skip these trades?")
+        print(f"  (Only trades achieving ≥{self.stats.min_rr_threshold}R count as 'missed wins')")
         print(f"  " + "-" * 50)
         
         # Core metrics
         print(f"\n  📊 DENIAL BREAKDOWN:")
         print(f"     Total Trades Denied: {self.stats.total_denied}")
-        print(f"     Would Have Lost: {self.stats.would_have_lost}")
-        print(f"     Would Have Won: {self.stats.would_have_won}")
-        print(f"     Invalid (bad RR): {self.stats.would_have_been_invalid}")
+        print(f"     Correctly Denied (Loss/BE/<{self.stats.min_rr_threshold}R): {self.stats.would_have_lost}")
+        if self.stats.below_min_rr > 0:
+            print(f"        ↳ Below {self.stats.min_rr_threshold}R threshold: {self.stats.below_min_rr}")
+        print(f"     Would Have Won (≥{self.stats.min_rr_threshold}R): {self.stats.would_have_won}")
+        print(f"     Invalid (bad setup): {self.stats.would_have_been_invalid}")
         
         # The money metric
         print(f"\n  💰 DENIAL ACCURACY:")
-        print(f"     {self.stats.denial_accuracy}% of denied trades would have LOST")
+        print(f"     {self.stats.denial_accuracy}% of denied trades were CORRECT to skip")
         
         # Visual bar
         acc = self.stats.denial_accuracy
@@ -347,6 +381,8 @@ class DenialAccuracyEvaluator:
             "total_denied": self.stats.total_denied,
             "would_have_lost": self.stats.would_have_lost,
             "would_have_won": self.stats.would_have_won,
+            "below_min_rr": self.stats.below_min_rr,
+            "min_rr_threshold": self.stats.min_rr_threshold,
             "would_have_been_invalid": self.stats.would_have_been_invalid,
             "denial_accuracy": self.stats.denial_accuracy,
             "missed_wins_pct": self.stats.missed_wins,

@@ -33,8 +33,7 @@ class NOXEngine:
     
     def __init__(self, time_engine, liquidity_engine, structure_engine, 
                  pd_array_engine, model_enforcer, confidence_engine, logger,
-                 fsm_mode="combined", range_minutes=90,
-                 account_profile=None, risk_engine=None):
+                 fsm_mode="combined", range_minutes=90):
         self.time_engine = time_engine
         self.liquidity_engine = liquidity_engine
         self.structure_engine = structure_engine
@@ -43,10 +42,6 @@ class NOXEngine:
         self.confidence_engine = confidence_engine
         self.logger = logger
         self.fsm_mode = fsm_mode
-        
-        # v3.1: Account Profile System
-        self.account_profile = account_profile
-        self.risk_engine = risk_engine
         
         # FSM and Confidence Decay
         strict_fsm = (fsm_mode == "strict")
@@ -225,20 +220,54 @@ class NOXEngine:
                     decision_reason = f"Waiting (base: {base_confidence['grade']})"
         
         # ═══════════════════════════════════════════════════════════════════════════
-        # v3.1: RISK ENGINE GATE (Profile-Aware)
+        # FINAL DECISION (mode-dependent)
         # ═══════════════════════════════════════════════════════════════════════════
-        risk_blocked = False
-        risk_reason = ""
+        decision = "NO_TRADE"
+        decision_reason = "Waiting"
         
-        if decision == "TRADE_ALLOWED" and self.risk_engine is not None:
-            can_trade, reason = self.risk_engine.can_take_trade(
-                session=time_state.get("session", "")
-            )
-            if not can_trade:
-                decision = "RISK_BLOCKED"
-                decision_reason = f"Risk Engine: {reason}"
-                risk_blocked = True
-                risk_reason = reason
+        if self.fsm_mode == "strict":
+            # STRICT MODE: Full FSM sequence required
+            # 1. FSM STATE == EXECUTION_ALLOWED
+            # 2. AND Confidence Grade ≥ A
+            # 3. AND Delay ≤ allowed candles
+            if self.fsm.is_execution_allowed():
+                if final_confidence["combined_actionable"]:
+                    decision = "TRADE_ALLOWED"
+                    decision_reason = "FSM + Confidence aligned (strict)"
+                else:
+                    decision_reason = f"FSM ready but confidence failed ({decay_result['reason']})"
+            else:
+                decision_reason = f"FSM state: {fsm_state.value} (progress: {fsm_info['progress']}%)"
+        
+        elif self.fsm_mode == "combined":
+            # COMBINED MODE: FSM guides, high base confidence can pass
+            # Option A: Full FSM sequence completed
+            if self.fsm.is_execution_allowed() and final_confidence["combined_actionable"]:
+                decision = "TRADE_ALLOWED"
+                decision_reason = "Full FSM sequence + confidence aligned"
+            # Option B: FSM at least past structure shift + high base confidence
+            elif (fsm_info["progress"] >= 50 and 
+                  base_confidence["actionable"] and 
+                  not decay_result["is_chasing"]):
+                decision = "TRADE_ALLOWED"
+                decision_reason = f"FSM progress {fsm_info['progress']}% + base confidence A"
+            else:
+                decision_reason = f"FSM state: {fsm_state.value} ({fsm_info['progress']}%), base: {base_confidence['grade']}"
+        
+        else:  # legacy mode
+            # LEGACY MODE: Original behavior with model enforcement
+            # Requires: time permission + structure shift + confidence + valid model
+            if (base_confidence["actionable"] and 
+                time_state["permission"] and 
+                structure.get("event") and
+                model_result.get("model_selected") is not None):  # MUST have a valid model
+                decision = "TRADE_ALLOWED"
+                decision_reason = f"Legacy mode: {model_result['model_selected']} confirmed"
+            else:
+                if model_result.get("model_selected") is None:
+                    decision_reason = f"Waiting (no model - base: {base_confidence['grade']})"
+                else:
+                    decision_reason = f"Waiting (base: {base_confidence['grade']})"
         
         # Build final snapshot
         snapshot = {
@@ -280,11 +309,6 @@ class NOXEngine:
                 "grade": decay_result["grade"],
                 "delay": decay_result["delay_candles"],
                 "reason": decay_result["reason"]
-            },
-            "risk": {
-                "blocked": risk_blocked,
-                "reason": risk_reason,
-                "profile": self.account_profile.profile_type.value if self.account_profile else None
             },
             "decision": decision,
             "decision_reason": decision_reason

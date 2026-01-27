@@ -1,27 +1,19 @@
 """
-HTF-Aware Trailing Manager v3.0
+HTF-Aware Trailing Manager v4.0 - 5-State System
 
-IMPORTANT: HTF Trailing is ONLY for 2024_MENTORSHIP
-           SILVER_BULLET uses fixed TP (no trailing)
+MANDATORY 5-STATE TRAILING:
+    STATE 0: ENTRY - Liquidity-based SL
+    STATE 1: BREAK-EVEN - +1.0R, SL → Entry
+    STATE 2: LTF STRUCTURE TRAIL - +2.0R, SL → last LTF swing (5m)
+    STATE 3: HTF STRUCTURE TRAIL - +3.0R, SL → last HTF swing (15m/1h)
+    STATE 4: LIQUIDITY LOCK - +5.0R, SL → behind external liquidity
+    STATE 5: EXIT - HTF structure break / session close / opposing displacement
 
-3-Stage trailing exit logic that respects higher timeframe structure:
-
-    STAGE 1 (1R profit):  Move SL to breakeven (risk-free)
-    STAGE 2 (2R profit):  Start HTF trailing (15m swing / session levels)
-    STAGE 3 (3R profit):  Optional partial, continue HTF trailing
-
-Rules:
-    - NO trailing before +2R (just BE at +1R)
-    - Trail to HTF swing OR session level (whichever is better)
-    - NEVER trail on noise/LTF
-
-Usage:
-    trailing = HTFTrailingEngine()
-    
-    # During trade management (2024_MENTORSHIP only)
-    new_sl = trailing.update(trade, market)
-    if new_sl:
-        trade.sl = new_sl
+Core Principles:
+    - SL only moves forward (never loosens)
+    - Trailing reacts to confirmed structure only
+    - BE mandatory before any trail
+    - State-based, not candle-based
 """
 
 from typing import Dict, Optional, NamedTuple
@@ -29,11 +21,14 @@ from dataclasses import dataclass
 from enum import IntEnum
 
 
-class TrailStage(IntEnum):
-    """Trailing stage based on R-multiple"""
-    INITIAL = 0    # No trailing yet
-    BREAKEVEN = 1  # 1R - moved to BE
-    HTF_TRAIL = 2  # 2R+ - trailing HTF levels
+class TrailState(IntEnum):
+    """5-State Trailing System"""
+    ENTRY = 0                    # Initial liquidity-based SL
+    BREAK_EVEN = 1              # +1R, SL to entry
+    LTF_STRUCTURE_TRAIL = 2     # +2R, SL to LTF swing (5m)
+    HTF_STRUCTURE_TRAIL = 3     # +3R, SL to HTF swing (15m/1h)
+    LIQUIDITY_LOCK = 4          # +5R, SL behind external liquidity
+    EXIT = 5                    # Exit conditions met
 
 
 @dataclass
@@ -43,43 +38,45 @@ class TradeContext:
     entry_price: float
     current_price: float
     stop_loss: float
-    initial_sl: float  # For R calculation
-    direction: str     # "long" or "short"
+    initial_sl: float
+    direction: str
     current_r: float = 0.0
     is_long: bool = True
 
 
-@dataclass 
-class MarketContext:
-    """Market context with HTF levels"""
-    htf_swing: Optional[float] = None       # 15m last swing
+@dataclass
+class StructureContext:
+    """Structure context with HTF/LTF levels"""
+    ltf_last_swing: Optional[float] = None    # 5m swing
+    htf_last_swing: Optional[float] = None    # 15m/1h swing
+    external_liquidity: Optional[float] = None # PDH/PDL/EQH/EQL
     session_high: Optional[float] = None
     session_low: Optional[float] = None
-    atr: float = 0.0
+    opposing_displacement: bool = False
+    htf_structure_break: bool = False
+    session_closing: bool = False
 
 
 class HTFTrailingEngine:
     """
-    HTF-aware trailing stop manager.
+    5-State HTF-Aware Trailing System
     
-    ⚠️ IMPORTANT: Only applies to 2024_MENTORSHIP
-                  Other models should use ExitManager for fixed TP
-    
-    Rules:
-        - BE at +1R (no trailing yet)
-        - HTF trailing starts at +2R
-        - Uses 15m swing OR session level (whichever locks more profit)
+    Only applies to 2024_MENTORSHIP (SILVER_BULLET uses fixed TP)
     """
     
-    # Only these models get HTF trailing
+    # Only 2024_MENTORSHIP gets HTF trailing
     HTF_TRAILING_MODELS = ["2024_MENTORSHIP"]
     
-    # Trailing config
-    BE_TRIGGER_R = 1.0
-    TRAIL_START_R = 2.0
+    # State trigger R-multiples
+    STATE_TRIGGERS = {
+        TrailState.BREAK_EVEN: 1.0,
+        TrailState.LTF_STRUCTURE_TRAIL: 2.0,
+        TrailState.HTF_STRUCTURE_TRAIL: 3.0,
+        TrailState.LIQUIDITY_LOCK: 5.0,
+    }
     
     def __init__(self):
-        pass
+        self.current_state = TrailState.ENTRY
     
     def should_apply(self, model: str) -> bool:
         """Check if HTF trailing applies to this model."""
@@ -101,105 +98,185 @@ class HTFTrailingEngine:
     def update(
         self,
         trade: TradeContext,
-        market: MarketContext
-    ) -> Optional[float]:
+        structure: StructureContext
+    ) -> tuple[Optional[float], TrailState, bool]:
         """
-        Update trailing stop for a trade.
-        
-        Args:
-            trade: Trade context
-            market: Market context with HTF levels
+        Update trailing stop using 5-state system.
         
         Returns:
-            New stop loss price if should be updated, else None
+            new_sl: New stop loss price (or None)
+            new_state: Current trailing state
+            should_exit: Whether to exit the trade
         """
-        # Only 2024_MENTORSHIP gets HTF trailing
-        if trade.model not in self.HTF_TRAILING_MODELS:
-            return None
+        if not self.should_apply(trade.model):
+            return None, self.current_state, False
         
         r = self.compute_r(trade)
         trade.current_r = r
         
-        # Below 2R: Only BE, no trailing
-        if r < self.TRAIL_START_R:
-            if r >= self.BE_TRIGGER_R:
-                # Just return BE level (if not already there)
-                if self._should_move_to_be(trade):
-                    return trade.entry_price
-            return None
+        # Check exit conditions first
+        if self._should_exit(trade, structure):
+            return None, TrailState.EXIT, True
         
-        # At or above 2R: HTF trailing
-        htf_level = self._get_htf_trail_level(trade, market)
+        # Update state based on R-multiple
+        new_state = self._get_target_state(r)
         
-        if htf_level and self._is_better_sl(trade, htf_level):
-            return htf_level
+        # Only move forward in states
+        if new_state > self.current_state:
+            self.current_state = new_state
         
-        return None
+        # Get SL for current state
+        new_sl = self._get_sl_for_state(trade, structure, self.current_state)
+        
+        # Ensure SL only moves forward (never loosens)
+        if new_sl is not None:
+            if trade.is_long:
+                new_sl = max(new_sl, trade.stop_loss)
+            else:
+                new_sl = min(new_sl, trade.stop_loss)
+        
+        return new_sl, self.current_state, False
     
-    def _should_move_to_be(self, trade: TradeContext) -> bool:
-        """Check if should move to BE."""
-        if trade.is_long:
-            return trade.stop_loss < trade.entry_price
+    def _get_target_state(self, r: float) -> TrailState:
+        """Get target state based on R-multiple."""
+        if r >= self.STATE_TRIGGERS[TrailState.LIQUIDITY_LOCK]:
+            return TrailState.LIQUIDITY_LOCK
+        elif r >= self.STATE_TRIGGERS[TrailState.HTF_STRUCTURE_TRAIL]:
+            return TrailState.HTF_STRUCTURE_TRAIL
+        elif r >= self.STATE_TRIGGERS[TrailState.LTF_STRUCTURE_TRAIL]:
+            return TrailState.LTF_STRUCTURE_TRAIL
+        elif r >= self.STATE_TRIGGERS[TrailState.BREAK_EVEN]:
+            return TrailState.BREAK_EVEN
         else:
-            return trade.stop_loss > trade.entry_price
+            return TrailState.ENTRY
     
-    def _get_htf_trail_level(
+    def _get_sl_for_state(
         self,
         trade: TradeContext,
-        market: MarketContext
+        structure: StructureContext,
+        state: TrailState
     ) -> Optional[float]:
-        """
-        Get HTF trailing level.
-        
-        Uses the BETTER of:
-            - 15m swing level
-            - Session high/low
-        
-        "Better" = locks more profit (closer to current price but still safe)
-        """
-        levels = []
-        
-        # Add HTF swing if available
-        if market.htf_swing:
-            levels.append(market.htf_swing)
-        
-        # Add session level
-        if trade.is_long and market.session_low:
-            levels.append(market.session_low)
-        elif not trade.is_long and market.session_high:
-            levels.append(market.session_high)
-        
-        if not levels:
-            return None
-        
-        if trade.is_long:
-            # For longs, trail BELOW price - use highest valid level
-            valid_levels = [l for l in levels if l < trade.current_price]
-            return max(valid_levels) if valid_levels else None
-        else:
-            # For shorts, trail ABOVE price - use lowest valid level
-            valid_levels = [l for l in levels if l > trade.current_price]
-            return min(valid_levels) if valid_levels else None
+        """Get stop loss for given state."""
+        if state == TrailState.ENTRY:
+            return None  # Keep initial SL
+            
+        elif state == TrailState.BREAK_EVEN:
+            return trade.entry_price
+            
+        elif state == TrailState.LTF_STRUCTURE_TRAIL:
+            return structure.ltf_last_swing
+            
+        elif state == TrailState.HTF_STRUCTURE_TRAIL:
+            return structure.htf_last_swing
+            
+        elif state == TrailState.LIQUIDITY_LOCK:
+            return structure.external_liquidity
+            
+        return None
     
-    def _is_better_sl(self, trade: TradeContext, new_sl: float) -> bool:
-        """Check if new SL is better (locks more profit)."""
-        if trade.is_long:
-            return new_sl > trade.stop_loss
-        else:
-            return new_sl < trade.stop_loss
+    def _should_exit(
+        self,
+        trade: TradeContext,
+        structure: StructureContext
+    ) -> bool:
+        """Check if trade should exit."""
+        return (
+            structure.htf_structure_break or
+            structure.session_closing or
+            structure.opposing_displacement
+        )
     
-    def get_stage(self, trade: TradeContext) -> TrailStage:
-        """Get current trailing stage."""
+    def update(
+        self,
+        trade: TradeContext,
+        structure: StructureContext
+    ) -> tuple[Optional[float], TrailState, bool]:
+        """
+        Update trailing stop using 5-state system.
+        
+        Returns:
+            new_sl: New stop loss price (or None)
+            new_state: Current trailing state
+            should_exit: Whether to exit the trade
+        """
+        if not self.should_apply(trade.model):
+            return None, self.current_state, False
+        
         r = self.compute_r(trade)
+        trade.current_r = r
         
-        if r >= self.TRAIL_START_R:
-            return TrailStage.HTF_TRAIL
-        elif r >= self.BE_TRIGGER_R:
-            return TrailStage.BREAKEVEN
+        # Check exit conditions first
+        if self._should_exit(trade, structure):
+            return None, TrailState.EXIT, True
+        
+        # Update state based on R-multiple
+        new_state = self._get_target_state(r)
+        
+        # Only move forward in states
+        if new_state > self.current_state:
+            self.current_state = new_state
+        
+        # Get SL for current state
+        new_sl = self._get_sl_for_state(trade, structure, self.current_state)
+        
+        # Ensure SL only moves forward (never loosens)
+        if new_sl is not None:
+            if trade.is_long:
+                new_sl = max(new_sl, trade.stop_loss)
+            else:
+                new_sl = min(new_sl, trade.stop_loss)
+        
+        return new_sl, self.current_state, False
+    
+    def _get_target_state(self, r: float) -> TrailState:
+        """Get target state based on R-multiple."""
+        if r >= self.STATE_TRIGGERS[TrailState.LIQUIDITY_LOCK]:
+            return TrailState.LIQUIDITY_LOCK
+        elif r >= self.STATE_TRIGGERS[TrailState.HTF_STRUCTURE_TRAIL]:
+            return TrailState.HTF_STRUCTURE_TRAIL
+        elif r >= self.STATE_TRIGGERS[TrailState.LTF_STRUCTURE_TRAIL]:
+            return TrailState.LTF_STRUCTURE_TRAIL
+        elif r >= self.STATE_TRIGGERS[TrailState.BREAK_EVEN]:
+            return TrailState.BREAK_EVEN
         else:
-            return TrailStage.INITIAL
-
-
+            return TrailState.ENTRY
+    
+    def _get_sl_for_state(
+        self,
+        trade: TradeContext,
+        structure: StructureContext,
+        state: TrailState
+    ) -> Optional[float]:
+        """Get stop loss for given state."""
+        if state == TrailState.ENTRY:
+            return None  # Keep initial SL
+            
+        elif state == TrailState.BREAK_EVEN:
+            return trade.entry_price
+            
+        elif state == TrailState.LTF_STRUCTURE_TRAIL:
+            return structure.ltf_last_swing
+            
+        elif state == TrailState.HTF_STRUCTURE_TRAIL:
+            return structure.htf_last_swing
+            
+        elif state == TrailState.LIQUIDITY_LOCK:
+            return structure.external_liquidity
+            
+        return None
+    
+    def _should_exit(
+        self,
+        trade: TradeContext,
+        structure: StructureContext
+    ) -> bool:
+        """Check if trade should exit."""
+        return (
+            structure.htf_structure_break or
+            structure.session_closing or
+            structure.opposing_displacement
+        )
+    
 # ═══════════════════════════════════════════════════════════════════════════════
 # LEGACY COMPATIBILITY (Keep old interface working)
 # ═══════════════════════════════════════════════════════════════════════════════
@@ -250,7 +327,7 @@ class HTFTrailingManager:
         if custom_configs:
             self.configs.update(custom_configs)
         
-        # New v3.0 engine
+        # New v4.0 engine
         self._engine = HTFTrailingEngine()
 
     def get_config(self, model_name: str) -> ModelTrailConfig:
@@ -277,7 +354,7 @@ class HTFTrailingManager:
 
         return profit / initial_risk
 
-    def get_trail_stage(self, r_multiple: float, config: ModelTrailConfig) -> TrailStage:
+    def get_trail_stage(self, r_multiple: float, config: ModelTrailConfig) -> TrailState:
         """Determine current trailing stage."""
         if r_multiple >= config.swing_trigger_r:
             return TrailStage.HTF_TRAIL
@@ -300,9 +377,9 @@ class HTFTrailingManager:
         """
         Compute new trailing stop loss.
         
-        ⚠️ v3.0: SILVER_BULLET returns current_sl unchanged (no trailing)
+        ⚠️ v4.0: SILVER_BULLET returns current_sl unchanged (no trailing)
         """
-        # v3.0: SILVER_BULLET gets NO trailing
+        # v4.0: SILVER_BULLET gets NO trailing
         if model_name == "SILVER_BULLET":
             return current_sl
         
