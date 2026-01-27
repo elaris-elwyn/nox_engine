@@ -459,3 +459,174 @@ def plot_trade_with_trailing(
         plt.close(fig)
     
     return save_path
+
+
+def generate_trade_chart(
+    candles: List[Dict],
+    trade_result: Any,
+    decision_snapshot: Dict[str, Any],
+    save_path: Optional[str] = None,
+    show: bool = True,
+    figsize: tuple = (16, 10)
+) -> Optional[str]:
+    """
+    Generate TradingView-style chart for a single trade with full annotations.
+    
+    Includes:
+    - Candlesticks
+    - Entry/Exit/SL/TP markers
+    - PD Array zone (rectangle)
+    - Market structure event annotation
+    - Reason text (top left)
+    
+    Args:
+        candles: List of OHLC candle dictionaries
+        trade_result: TradeResult object with trade details
+        decision_snapshot: Original decision snapshot with PD array/structure info
+        save_path: Path to save image
+        show: Whether to display the plot
+        figsize: Figure size tuple
+    
+    Returns:
+        Save path if saved, None otherwise
+    """
+    if not _check_dependencies():
+        return None
+    
+    # Extract trade info
+    entry_idx = trade_result.candle_index
+    entry_price = trade_result.entry_price
+    exit_price = trade_result.exit_price
+    sl_price = trade_result.stop_loss
+    direction = trade_result.direction
+    outcome = trade_result.outcome
+    model = trade_result.model
+    actual_r = trade_result.actual_r
+    exit_reason = trade_result.exit_reason
+    
+    # Extract PD array info from decision snapshot
+    pd_array_info = decision_snapshot.get("pd_array", {})
+    pd_array_active = pd_array_info.get("in_pd_array", False)
+    pd_array_type = pd_array_info.get("type", "unknown")
+    
+    # Extract structure info
+    structure_info = decision_snapshot.get("structure", {})
+    structure_event = structure_info.get("event", "unknown")
+    
+    # Prepare dataframe (show context around trade)
+    df = _prepare_dataframe(candles, entry_idx, 60)  # 60 candles context
+    
+    if df.empty:
+        print("⚠️  No data to plot")
+        return None
+    
+    # Create addplots list
+    addplots = []
+    
+    # 1. Entry marker
+    entry_markers = [np.nan] * len(df)
+    if len(entry_markers) > 5:
+        entry_markers[5] = entry_price  # Entry at candle 5 (after some context)
+    addplots.append(
+        mpf.make_addplot(entry_markers, type='scatter', markersize=200, 
+                        marker='^' if direction == "bullish" else 'v',
+                        color='green', label='Entry')
+    )
+    
+    # 2. Exit marker
+    exit_markers = [np.nan] * len(df)
+    exit_candle_idx = entry_idx + trade_result.candles_held
+    if exit_candle_idx < len(candles) and exit_candle_idx >= entry_idx:
+        relative_exit_idx = exit_candle_idx - (entry_idx - 5)  # Adjust for context
+        if 0 <= relative_exit_idx < len(exit_markers):
+            exit_markers[relative_exit_idx] = exit_price
+    addplots.append(
+        mpf.make_addplot(exit_markers, type='scatter', markersize=200,
+                        marker='v' if direction == "bullish" else '^',
+                        color='red', label='Exit')
+    )
+    
+    # 3. SL line
+    sl_line = [sl_price] * len(df)
+    addplots.append(
+        mpf.make_addplot(sl_line, color='red', linestyle='--', width=1.5, label='Stop Loss')
+    )
+    
+    # 4. TP line (estimated 2R target)
+    risk = abs(entry_price - sl_price)
+    if direction == "bullish":
+        tp_price = entry_price + (2 * risk)
+    else:
+        tp_price = entry_price - (2 * risk)
+    tp_line = [tp_price] * len(df)
+    addplots.append(
+        mpf.make_addplot(tp_line, color='green', linestyle='--', width=1.5, label='TP (2R)')
+    )
+    
+    # Create figure
+    fig, ax = plt.subplots(figsize=figsize)
+    
+    # Plot candlesticks
+    mpf.plot(
+        df,
+        type='candle',
+        style='charles',
+        addplot=addplots,
+        ax=ax,
+        volume=False,
+        warn_too_much_data=1000
+    )
+    
+    # 5. PD Array zone (rectangle) - if active
+    if pd_array_active:
+        # Find PD array boundaries from decision snapshot
+        # This is simplified - in reality you'd need to extract from pd_array_info
+        pd_low = entry_price * 0.995  # Approximate
+        pd_high = entry_price * 1.005  # Approximate
+        ax.axhspan(pd_low, pd_high, color="orange", alpha=0.2, label="PD Array")
+    
+    # 6. Market Structure annotation
+    if structure_event and structure_event != "unknown":
+        # Annotate at entry
+        ax.annotate(
+            f"Structure: {structure_event}",
+            xy=(df.index[5], entry_price),
+            xytext=(10, 30), textcoords='offset points',
+            fontsize=10, color='blue', fontweight='bold',
+            arrowprops=dict(arrowstyle='->', color='blue', lw=1),
+            bbox=dict(boxstyle='round,pad=0.3', facecolor='white', alpha=0.8)
+        )
+    
+    # 7. Reason text (top left)
+    reason_text = f"""Model: {model}
+Bias: {direction}
+Structure: {structure_event}
+PD: {pd_array_type}
+RR: {actual_r:.2f}
+Exit: {exit_reason}"""
+    
+    ax.text(0.01, 0.99, reason_text,
+            transform=ax.transAxes,
+            verticalalignment='top',
+            fontsize=10, fontfamily='monospace',
+            bbox=dict(boxstyle="round", facecolor='wheat', alpha=0.8))
+    
+    # Title
+    title = f"{model} | {direction.upper()} | {outcome} | {actual_r:.2f}R"
+    ax.set_title(title, fontsize=14, fontweight='bold')
+    
+    # Legend
+    ax.legend(loc='upper right', fontsize=9)
+    
+    # Save
+    if save_path:
+        fig.savefig(save_path, dpi=150, bbox_inches='tight',
+                    facecolor='white', edgecolor='none')
+        print(f"📸 Trade chart saved: {save_path}")
+    
+    if show:
+        plt.show()
+    else:
+        plt.close(fig)
+    
+    return save_path

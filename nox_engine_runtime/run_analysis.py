@@ -19,16 +19,14 @@ Architecture:
               ↓
     ┌─────────────┬──────────────────┐
     │             │                  │
-    Charts      Excel Export      3D Viz
+    Analysis     Excel Export      3D Viz
+    Results      (JSON/Excel)      (Optional)
 
 Usage:
     python run_analysis.py                    # Use default files
     python run_analysis.py --log custom.json  # Custom log file
     python run_analysis.py --export           # Export to JSON
-    python run_analysis.py --excel            # Export to Excel
-    python run_analysis.py --charts           # Generate charts
-    python run_analysis.py --3d               # Generate 3D visualization
-    python run_analysis.py --all-visuals      # All visualization outputs
+    python run_analysis.py --no-menu          # Skip interactive menu
     
 Output Metrics:
     - Per-model win rate, avg R, max R
@@ -57,7 +55,6 @@ try:
     from visuals import (  # type: ignore
         plot_trade_replay, plot_multiple_trades, plot_session_overview,
         export_trades_to_excel, export_full_analysis,
-        plot_trade_3d, plot_r_progression_3d, plot_model_comparison_3d,
         calculate_points_metrics
     )
     from visuals.metrics import print_metrics_report  # type: ignore
@@ -66,8 +63,6 @@ except ImportError:
     plot_trade_replay = None  # type: ignore
     plot_session_overview = None  # type: ignore
     export_full_analysis = None  # type: ignore
-    plot_r_progression_3d = None  # type: ignore
-    plot_model_comparison_3d = None  # type: ignore
     calculate_points_metrics = None  # type: ignore
     print_metrics_report = None  # type: ignore
 
@@ -124,6 +119,9 @@ class NOXAnalyzer:
         
         if not self.decisions:
             raise ValueError("Log file is empty. Run a replay first.")
+        
+        # Alias for backward compatibility
+        self.logs = self.decisions
         
         # Extract candles from decisions
         self.candles = []
@@ -390,7 +388,7 @@ class NOXAnalyzer:
         )
         print(f"\n✅ Exported Excel analysis to {output_file}")
     
-    def generate_charts(self, output_dir: str = "charts"):
+    def generate_charts(self, output_dir: str = "analysis_results"):
         """Generate TradingView-style charts for trades"""
         if not VISUALS_AVAILABLE:
             print("❌ Visualization module not available. Install dependencies:")
@@ -469,60 +467,7 @@ class NOXAnalyzer:
         
         print(f"✅ Generated charts: {len(win_trades)} wins in {output_dir}/win/, {len(loss_trades)} losses in {output_dir}/loss/")
     
-    def generate_3d_viz(self, output_dir: str = "charts"):
-        """Generate 3D trade evolution visualizations"""
-        if not VISUALS_AVAILABLE:
-            print("❌ Visualization module not available. Install dependencies:")
-            print("   pip install matplotlib mplfinance openpyxl pandas")
-            return
-        
-        output_path = Path(output_dir)
-        output_path.mkdir(exist_ok=True)
-        
-        print(f"\n🎨 Generating 3D visualizations in {output_dir}/...")
-        
-        # Convert allowed_results to dicts for plotting
-        trade_dicts = []
-        for r in self.allowed_results:
-            trade_dicts.append({
-                "candle_index": r.candle_index,
-                "entry_price": r.entry_price,
-                "stop_loss": r.stop_loss,
-                "exit_price": r.exit_price,
-                "direction": r.direction,
-                "outcome": r.outcome,
-                "actual_r": r.actual_r,
-                "max_r": r.max_r,
-                "model": r.model
-            })
-        
-        # R progression across all trades
-        try:
-            save_file = str(output_path / "3d_r_progression.png")
-            plot_r_progression_3d(  # type: ignore[misc]
-                trades=trade_dicts,
-                candles=self.candles,
-                save_path=save_file,
-                show=False
-            )
-        except Exception as e:
-            print(f"   ⚠️ Could not generate R progression: {e}")
-        
-        # Model comparison 3D
-        try:
-            save_file = str(output_path / "3d_model_comparison.png")
-            plot_model_comparison_3d(  # type: ignore[misc]
-                trades=trade_dicts,
-                candles=self.candles,
-                save_path=save_file,
-                show=False
-            )
-        except Exception as e:
-            print(f"   ⚠️ Could not generate model comparison: {e}")
-        
-        print(f"✅ Generated 3D visualizations in {output_dir}/")
-    
-    def generate_drawdown_charts(self, output_dir: str = "charts"):
+    def generate_drawdown_charts(self, output_dir: str = "analysis_results"):
         """Generate equity curve and drawdown charts"""
         if not VISUALS_AVAILABLE:
             print("❌ Visualization module not available. Install dependencies:")
@@ -558,6 +503,75 @@ class NOXAnalyzer:
         
         print(f"✅ Generated equity curves in {output_dir}/")
     
+    def generate_clean_equity_curve(self, output_dir: str = "analysis_results"):
+        """Generate clean R-based equity curve with drawdown overlay"""
+        if not VISUALS_AVAILABLE:
+            print("❌ Visualization module not available. Install dependencies:")
+            print("   pip install matplotlib mplfinance openpyxl pandas")
+            return
+        
+        from visuals.drawdown_chart import generate_clean_equity_curve
+        
+        output_path = Path(output_dir)
+        output_path.mkdir(exist_ok=True)
+        
+        print(f"\n📈 Generating clean equity curve in {output_dir}/...")
+        
+        try:
+            generate_clean_equity_curve(
+                trades=self.allowed_results,
+                output_dir=output_dir,
+                show=False
+            )
+        except Exception as e:
+            print(f"   ⚠️ Could not generate clean equity curve: {e}")
+            return
+        
+        print(f"✅ Generated clean equity curve in {output_dir}/")
+    
+    def generate_trade_charts(self, output_dir: str = "analysis_results"):
+        """Generate TradingView-style charts for each trade with full annotations"""
+        if not VISUALS_AVAILABLE:
+            print("❌ Visualization module not available. Install dependencies:")
+            print("   pip install matplotlib mplfinance openpyxl pandas")
+            return
+        
+        from visuals.replay_chart import generate_trade_chart
+        
+        output_path = Path(output_dir) / "trade_charts"
+        output_path.mkdir(parents=True, exist_ok=True)
+        
+        print(f"\n📊 Generating annotated trade charts in {output_path}/...")
+        
+        chart_count = 0
+        for i, trade in enumerate(self.allowed_results):
+            try:
+                # Find the original decision snapshot for this trade
+                decision_snapshot = None
+                for log in self.logs:
+                    if (log.get("decision") == "TRADE_ALLOWED" and 
+                        log.get("candle_index") == trade.candle_index):
+                        decision_snapshot = log
+                        break
+                
+                if decision_snapshot:
+                    save_file = str(output_path / f"trade_{i+1:03d}_{trade.model}_{trade.outcome}_{trade.actual_r:.1f}R.png")
+                    generate_trade_chart(
+                        candles=self.candles,
+                        trade_result=trade,
+                        decision_snapshot=decision_snapshot,
+                        save_path=save_file,
+                        show=False
+                    )
+                    chart_count += 1
+                else:
+                    print(f"   ⚠️ Could not find decision snapshot for trade {i+1}")
+                    
+            except Exception as e:
+                print(f"   ⚠️ Could not generate trade chart {i+1}: {e}")
+        
+        print(f"✅ Generated {chart_count} annotated trade charts in {output_path}/")
+    
     def print_points_metrics(self):
         """Print detailed points/pips metrics"""
         if not VISUALS_AVAILABLE:
@@ -567,6 +581,284 @@ class NOXAnalyzer:
         
         metrics = calculate_points_metrics(self.allowed_results, self.symbol)  # type: ignore[misc]
         print_metrics_report(metrics, self.symbol)  # type: ignore[misc]
+
+    def print_core_metrics(self):
+        """Print core performance metrics: win_rate, avg_r, profit_factor"""
+        print("\n" + "="*60)
+        print("📊 CORE PERFORMANCE METRICS")
+        print("="*60)
+
+        total_trades = len(self.allowed_results)
+        winning_trades = len([t for t in self.allowed_results if t.actual_r > 0])
+        losing_trades = len([t for t in self.allowed_results if t.actual_r < 0])
+        breakeven_trades = len([t for t in self.allowed_results if t.actual_r == 0])
+
+        win_rate = (winning_trades / total_trades * 100) if total_trades > 0 else 0
+        avg_r = sum(t.actual_r for t in self.allowed_results) / total_trades if total_trades > 0 else 0
+
+        total_profit = sum(t.actual_r for t in self.allowed_results if t.actual_r > 0)
+        total_loss = abs(sum(t.actual_r for t in self.allowed_results if t.actual_r < 0))
+        profit_factor = total_profit / total_loss if total_loss > 0 else float('inf')
+
+        print(f"Total Trades:     {total_trades}")
+        print(f"Winning Trades:   {winning_trades} ({win_rate:.1f}%)")
+        print(f"Losing Trades:    {losing_trades}")
+        print(f"Breakeven Trades: {breakeven_trades}")
+        print(f"Average R:        {avg_r:.2f}")
+        print(f"Profit Factor:    {profit_factor:.2f}")
+        print("="*60)
+
+    def run_position_sizing_simulator(self):
+        """Interactive position sizing simulator with capital survival analysis"""
+        print("\n" + "="*60)
+        print("🎯 POSITION SIZING & CAPITAL SURVIVAL SIMULATOR")
+        print("="*60)
+
+        try:
+            # Get user inputs
+            initial_capital = float(input("Enter initial capital ($): ").strip() or "10000")
+            max_total_drawdown_pct = float(input("Max total drawdown (%): ").strip() or "20")
+            max_daily_drawdown_pct = float(input("Max daily drawdown (%): ").strip() or "5")
+            risk_per_trade_pct = float(input("Risk per trade (%): ").strip() or "1")
+
+            print(f"\n📊 Simulating with:")
+            print(f"   Initial Capital: ${initial_capital:,.0f}")
+            print(f"   Max Total DD: {max_total_drawdown_pct}%")
+            print(f"   Max Daily DD: {max_daily_drawdown_pct}%")
+            print(f"   Risk per Trade: {risk_per_trade_pct}%")
+
+            # Convert to decimal
+            max_total_dd = max_total_drawdown_pct / 100
+            max_daily_dd = max_daily_drawdown_pct / 100
+            risk_per_trade = risk_per_trade_pct / 100
+
+            # Calculate max risk per trade
+            max_risk_per_trade = initial_capital * risk_per_trade
+            print(f"   Max Risk per Trade: ${max_risk_per_trade:.2f}")
+
+            # Simulate capital survival
+            current_capital = initial_capital
+            peak_capital = initial_capital
+            days_survived = 0
+            worst_loss_sequence = 0
+            consecutive_losses = 0
+            daily_dd = 0
+            account_blown = False
+
+            # Sort trades by candle index to simulate chronological order
+            sorted_trades = sorted(self.allowed_results, key=lambda x: x.candle_index)
+
+            for trade in sorted_trades:
+                if account_blown:
+                    break
+
+                # Calculate position size based on current capital
+                position_risk = current_capital * risk_per_trade
+                r_multiple = trade.actual_r
+
+                # Calculate P&L for this trade
+                pnl = position_risk * r_multiple
+                current_capital += pnl
+
+                # Track drawdown
+                if current_capital > peak_capital:
+                    peak_capital = current_capital
+                    daily_dd = 0
+                else:
+                    daily_dd = (peak_capital - current_capital) / peak_capital
+
+                # Check daily drawdown limit
+                if daily_dd > max_daily_dd:
+                    print(f"   💥 Daily drawdown limit hit on day {days_survived + 1}")
+                    account_blown = True
+                    break
+
+                # Check total drawdown limit
+                total_dd = (peak_capital - current_capital) / peak_capital
+                if total_dd > max_total_dd:
+                    print(f"   💥 Total drawdown limit hit on day {days_survived + 1}")
+                    account_blown = True
+                    break
+
+                # Track consecutive losses
+                if r_multiple < 0:
+                    consecutive_losses += 1
+                    worst_loss_sequence = max(worst_loss_sequence, consecutive_losses)
+                else:
+                    consecutive_losses = 0
+
+                days_survived += 1
+
+            print(f"\n🏁 SIMULATION RESULTS:")
+            print(f"   Days Survived: {days_survived}")
+            print(f"   Final Capital: ${current_capital:,.2f}")
+            print(f"   Worst Loss Sequence: {worst_loss_sequence} trades")
+            print(f"   Account Status: {'💥 BLOWN' if account_blown else '✅ SURVIVED'}")
+            print(f"   Return: {((current_capital/initial_capital - 1) * 100):.1f}%")
+
+        except ValueError as e:
+            print(f"❌ Invalid input: {e}")
+        except Exception as e:
+            print(f"❌ Simulation error: {e}")
+
+    def generate_equity_charts(self):
+        """Generate combined equity and drawdown charts"""
+        print("\n" + "="*60)
+        print("📈 GENERATING EQUITY & DRAWDOWN CHARTS")
+        print("="*60)
+
+        try:
+            # Use existing methods to generate both charts
+            self.generate_clean_equity_curve()
+            self.generate_drawdown_charts()
+            print("✅ Equity and drawdown charts generated successfully!")
+        except Exception as e:
+            print(f"❌ Error generating charts: {e}")
+
+    def show_model_comparison(self):
+        """Compare performance between 2024_MENTORSHIP and SILVER_BULLET models"""
+        print("\n" + "="*60)
+        print("🔄 MODEL PERFORMANCE COMPARISON")
+        print("="*60)
+
+        # Group trades by model
+        model_trades = {}
+        for trade in self.allowed_results:
+            model = trade.model
+            if model not in model_trades:
+                model_trades[model] = []
+            model_trades[model].append(trade)
+
+        if len(model_trades) < 2:
+            print("❌ Need at least 2 models to compare")
+            return
+
+        print(f"📊 Comparing {len(model_trades)} models:")
+        print()
+
+        for model, trades in model_trades.items():
+            total_trades = len(trades)
+            winning = len([t for t in trades if t.actual_r > 0])
+            win_rate = (winning / total_trades * 100) if total_trades > 0 else 0
+            avg_r = sum(t.actual_r for t in trades) / total_trades if total_trades > 0 else 0
+
+            total_profit = sum(t.actual_r for t in trades if t.actual_r > 0)
+            total_loss = abs(sum(t.actual_r for t in trades if t.actual_r < 0))
+            profit_factor = total_profit / total_loss if total_loss > 0 else float('inf')
+
+            print(f"🎯 {model}:")
+            print(f"   Trades: {total_trades}")
+            print(f"   Win Rate: {win_rate:.1f}%")
+            print(f"   Avg R: {avg_r:.2f}")
+            print(f"   Profit Factor: {profit_factor:.2f}")
+            print()
+
+    def show_denial_accuracy_report(self):
+        """Show denial accuracy report with >=2R threshold analysis"""
+        print("\n" + "="*60)
+        print("🎯 DENIAL ACCURACY REPORT (>=2R Threshold)")
+        print("="*60)
+
+        denied_trades = [log for log in self.logs if log.get("decision") == "TRADE_DENIED"]
+        allowed_trades = self.allowed_results
+
+        # Find denied trades that would have been >=2R winners
+        missed_wins = []
+        correct_denials = 0
+
+        for denied in denied_trades:
+            candle_idx = denied.get("candle_index")
+            # Check if there was actually a trade at this candle that was >=2R
+            matching_trade = None
+            for trade in allowed_trades:
+                if trade.candle_index == candle_idx and trade.actual_r >= 2.0:
+                    matching_trade = trade
+                    break
+
+            if matching_trade:
+                missed_wins.append(matching_trade)
+            else:
+                correct_denials += 1
+
+        total_denied = len(denied_trades)
+        denial_accuracy = (correct_denials / total_denied * 100) if total_denied > 0 else 0
+
+        # Calculate R saved by denials (avoided losses)
+        r_saved = sum(abs(trade.actual_r) for trade in allowed_trades if trade.actual_r < 0)
+
+        print(f"Total Denied Trades: {total_denied}")
+        print(f"Correct Denials: {correct_denials}")
+        print(f"Missed Wins (>=2R): {len(missed_wins)}")
+        print(f"Denial Accuracy: {denial_accuracy:.1f}%")
+        print(f"R Saved by Denials: {r_saved:.2f}")
+        print()
+
+        if missed_wins:
+            print("🚨 Missed Opportunities (>=2R):")
+            for trade in missed_wins[:5]:  # Show first 5
+                print(f"   Trade at candle {trade.candle_index}: {trade.actual_r:.1f}R")
+            if len(missed_wins) > 5:
+                print(f"   ... and {len(missed_wins) - 5} more")
+
+    def show_advanced_quant_diagnostics(self):
+        """Show advanced quantitative diagnostics and metrics"""
+        print("\n" + "="*60)
+        print("🔬 ADVANCED QUANT DIAGNOSTICS")
+        print("="*60)
+
+        if not self.allowed_results:
+            print("❌ No trades to analyze")
+            return
+
+        # Calculate returns
+        returns = [trade.actual_r for trade in self.allowed_results]
+
+        # MFE/MAE Ratio (Maximum Favorable Excursion / Maximum Adverse Excursion)
+        winning_returns = [r for r in returns if r > 0]
+        losing_returns = [r for r in returns if r < 0]
+
+        avg_mfe = sum(winning_returns) / len(winning_returns) if winning_returns else 0
+        avg_mae = abs(sum(losing_returns) / len(losing_returns)) if losing_returns else 0
+        mfe_mae_ratio = avg_mfe / avg_mae if avg_mae > 0 else float('inf')
+
+        # R per candle (assuming 1 trade per candle for simplicity)
+        total_r = sum(returns)
+        total_candles = len(set(trade.candle_index for trade in self.allowed_results))
+        r_per_candle = total_r / total_candles if total_candles > 0 else 0
+
+        # Variance of R
+        avg_r = sum(returns) / len(returns)
+        variance_r = sum((r - avg_r) ** 2 for r in returns) / len(returns)
+
+        # Skewness (3rd moment)
+        std_r = variance_r ** 0.5
+        skewness = sum(((r - avg_r) / std_r) ** 3 for r in returns) / len(returns) if std_r > 0 else 0
+
+        # Tail Ratio (95th percentile / 5th percentile)
+        sorted_returns = sorted(returns)
+        if len(sorted_returns) >= 20:  # Need enough data
+            p95_idx = int(len(sorted_returns) * 0.95)
+            p5_idx = int(len(sorted_returns) * 0.05)
+            p95 = sorted_returns[p95_idx]
+            p5 = sorted_returns[p5_idx]
+            tail_ratio = abs(p95 / p5) if p5 != 0 else float('inf')
+        else:
+            tail_ratio = float('nan')
+
+        print(f"MFE/MAE Ratio:     {mfe_mae_ratio:.2f}")
+        print(f"R per Candle:      {r_per_candle:.3f}")
+        print(f"Variance of R:     {variance_r:.3f}")
+        print(f"Skewness:          {skewness:.3f}")
+        print(f"Tail Ratio:        {tail_ratio:.2f}")
+        print()
+
+        # Risk assessment
+        if variance_r > 1.0:
+            print("⚠️  High variance detected - consider risk management adjustments")
+        if skewness < -0.5:
+            print("⚠️  Negative skew detected - system biased toward losses")
+        if mfe_mae_ratio < 1.5:
+            print("⚠️  Low MFE/MAE ratio - winners not sufficiently larger than losers")
 
 
 def main():
@@ -650,19 +942,18 @@ def run_interactive_menu(analyzer: NOXAnalyzer):
         print("\n" + "=" * 50)
         print("  📊 POST-ANALYSIS OPTIONS")
         print("=" * 50)
-        print("  1. Show Points/Pips Metrics")
-        print("  2. Export to Excel")
-        print("  3. Generate Charts (TradingView-style)")
-        print("  4. Generate 3D Visualizations")
-        print("  5. Generate Equity Curves")
-        print("  6. Export to JSON")
-        print("  7. Run All Exports & Visuals")
-        print("  8. Re-show Analysis Report")
+        print("  1. Show Core Performance Metrics")
+        print("  2. Position Sizing & Capital Survival Simulator")
+        print("  3. Generate Equity & Drawdown Charts")
+        print("  4. Generate Annotated Trade Charts")
+        print("  5. Model Performance Comparison")
+        print("  6. Denial Accuracy Report")
+        print("  7. Advanced Quant Diagnostics")
         print("  0. Exit")
         print("=" * 50)
         
         try:
-            choice = input("\n  Enter choice [0-8]: ").strip()
+            choice = input("\n  Enter choice [0-7]: ").strip()
         except (EOFError, KeyboardInterrupt):
             print("\n\n👋 Exiting...")
             break
@@ -671,33 +962,21 @@ def run_interactive_menu(analyzer: NOXAnalyzer):
             print("\n👋 Exiting. NOX Engine keeps you clean | honest | scalable")
             break
         elif choice == "1":
-            analyzer.print_points_metrics()
+            analyzer.print_core_metrics()
         elif choice == "2":
-            analyzer.export_excel()
+            analyzer.run_position_sizing_simulator()
         elif choice == "3":
-            analyzer.generate_charts()
+            analyzer.generate_equity_charts()
         elif choice == "4":
-            analyzer.generate_3d_viz()
+            analyzer.generate_trade_charts()
         elif choice == "5":
-            analyzer.generate_drawdown_charts()
+            analyzer.show_model_comparison()
         elif choice == "6":
-            filename = input("  Output filename [analysis_results.json]: ").strip()
-            if not filename:
-                filename = "analysis_results.json"
-            analyzer.export_results(filename)
+            analyzer.show_denial_accuracy_report()
         elif choice == "7":
-            print("\n🚀 Running all exports and visualizations...")
-            analyzer.print_points_metrics()
-            analyzer.export_excel()
-            analyzer.generate_charts()
-            analyzer.generate_3d_viz()
-            analyzer.generate_drawdown_charts()
-            analyzer.export_results()
-            print("\n✅ All exports complete!")
-        elif choice == "8":
-            analyzer.print_full_report()
+            analyzer.show_advanced_quant_diagnostics()
         else:
-            print("  ❌ Invalid choice. Enter 0-8.")
+            print("  ❌ Invalid choice. Enter 0-7.")
 
 
 if __name__ == "__main__":

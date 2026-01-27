@@ -8,7 +8,7 @@ This document explains the ICT-based trading strategy implemented in NOX Engine.
 
 ## 📋 Strategy Updates
 
-### v3.1.1 (January 27, 2026) - Asset Classification & Metric Accuracy
+### v3.1.2 (January 27, 2026) - Asset Classification & Metric Accuracy
 
 **Asset-Aware Analysis System:**
 
@@ -36,6 +36,62 @@ NQ Futures Analysis (Fixed):
 - `analysis/asset_utils.py` - New asset detection system
 - `visuals/metrics.py` - Dynamic unit calculations
 - `run_analysis.py` - Added `--symbol` parameter
+
+---
+
+### v3.1.2 (January 27, 2026) - Advanced Analysis Suite & Professional Structure
+
+**Comprehensive Post-Replay Analysis System:**
+
+#### Professional Analysis Framework
+
+**8 Interactive Analysis Options:**
+1. **Core Performance Metrics** - Win rate, expectancy, profit factor
+2. **Position Sizing Simulator** - Capital survival analysis with custom risk parameters
+3. **Equity & Drawdown Charts** - Professional equity curve visualization
+4. **Annotated Trade Charts** - Individual trade analysis with decision markers
+5. **Model Performance Comparison** - 2024_MENTORSHIP vs SILVER_BULLET analysis
+6. **Denial Accuracy Report** - Elite denial accuracy metrics (>=2R threshold)
+7. **Advanced Quant Diagnostics** - Statistical analysis (MFE/MAE, variance, skewness)
+
+#### AI-Guided Development System
+
+**Copilot Specification Framework:**
+- `copilot/copilot_context.json` - AI guardrails and development philosophy
+- `copilot/dashboard_schema.json` - Structured analysis specifications
+- `copilot/analysis_menu.json` - Interactive menu configuration
+
+**Development Principles:**
+- Strategy logic remains unmodified (AI guardrails)
+- Analysis and visualization improvements allowed
+- Professional code structure and naming conventions
+- Asset-agnostic metric calculations maintained
+
+#### Professional Output Organization
+
+**Analysis Results Structure:**
+```
+analysis_results/           # Renamed from 'charts' for clarity
+├── equity_*.png           # Equity and drawdown charts
+├── trade_charts/          # Individual trade annotations
+├── win/                   # Win trade charts
+├── loss/                  # Loss trade charts
+└── *.xlsx                 # Excel exports
+```
+
+**Key Improvements:**
+- Clear separation of runtime vs analysis artifacts
+- Professional folder naming (`analysis_results` vs `charts`)
+- Comprehensive quantitative analysis capabilities
+- Interactive position sizing simulation
+- Advanced statistical diagnostics
+
+**Files Updated:**
+- `run_analysis.py` - Complete menu system overhaul
+- `analysis/quant_analytics.py` - Advanced quantitative metrics
+- `copilot/` - AI guidance specification system
+- `visuals/drawdown_chart.py` - Professional folder structure
+- All documentation updated for new capabilities
 
 ---
 

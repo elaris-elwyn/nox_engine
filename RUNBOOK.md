@@ -5,7 +5,7 @@
 
 ## 📋 Recent Updates
 
-### v3.1.1 (January 27, 2026) - Asset Classification & Metric Accuracy
+### v3.1.2 (January 27, 2026) - Asset Classification & Metric Accuracy
 
 **Asset-Aware Analysis System:**
 
@@ -98,6 +98,117 @@ class TrailState(IntEnum):
 #### Files Added
 - `core/htf_trailing.py` - 5-state trailing engine
 - `core/exit_manager.py` - Model-specific exit logic
+
+---
+
+### v3.1.2 (January 27, 2026) - Advanced Analysis Suite
+
+**Professional Post-Replay Analysis System:**
+
+#### Interactive Analysis Menu (8 Professional Options)
+
+```bash
+python run_analysis.py  # Launches interactive analysis
+```
+
+**Menu Options:**
+
+1. **Core Performance Metrics**
+   - Win rate, average R, profit factor
+   - Total trades, breakeven analysis
+   - Expectancy calculations
+
+2. **Position Sizing Simulator**
+   ```python
+   # Interactive capital survival analysis
+   Initial Capital: $10,000
+   Risk per Trade: 1%
+   Max Total DD: 20%
+   Max Daily DD: 5%
+   
+   # Outputs: Days survived, final capital, worst loss sequence
+   ```
+
+3. **Equity & Drawdown Charts**
+   - Combined equity curve visualization
+   - High water mark tracking
+   - Drawdown analysis
+
+4. **Annotated Trade Charts**
+   - Individual trade charts with entry/exit markers
+   - Decision snapshot overlays
+   - PD array and market structure annotations
+
+5. **Model Performance Comparison**
+   - 2024_MENTORSHIP vs SILVER_BULLET analysis
+   - Per-model win rates and R-distributions
+   - Comparative expectancy metrics
+
+6. **Denial Accuracy Report**
+   - Elite denial accuracy analysis
+   - >=2R threshold for missed opportunities
+   - R saved by correct denials
+
+7. **Advanced Quant Diagnostics**
+   - MFE/MAE ratio analysis
+   - Variance and skewness metrics
+   - Tail ratio calculations
+   - Risk assessment warnings
+
+#### Professional Output Organization
+
+**Analysis Results Folder Structure:**
+```
+analysis_results/
+├── equity_curve.png           # Combined equity/drawdown
+├── model_comparison.png       # Per-model equity curves
+├── trade_charts/              # Individual trade charts
+│   ├── trade_001_win.png
+│   ├── trade_002_loss.png
+│   └── ...
+├── win/                       # Win trade charts
+│   └── win_001.png
+├── loss/                      # Loss trade charts
+│   └── loss_001.png
+└── session_overview.png       # Full session visualization
+```
+
+#### AI-Guided Development Framework
+
+**Copilot Specification System:**
+- `copilot/copilot_context.json` - AI guardrails and philosophy
+- `copilot/dashboard_schema.json` - Dashboard structure specs
+- `copilot/analysis_menu.json` - Menu configuration
+
+**Development Rules:**
+- Strategy logic remains unmodified
+- Analysis/visualization improvements allowed
+- Professional code structure maintained
+- Asset-agnostic metric calculations
+
+#### New Analysis Modules
+
+**Enhanced Analysis Capabilities:**
+- `analysis/quant_analytics.py` - Advanced statistical metrics
+- `analysis/asset_utils.py` - Dynamic asset classification
+- Updated `run_analysis.py` - 8-option interactive menu
+- Updated `visuals/drawdown_chart.py` - Professional folder structure
+
+#### Running the Analysis
+
+```bash
+# Interactive analysis (recommended)
+python run_analysis.py
+
+# Quick report only
+python run_analysis.py --no-menu
+
+# Export results
+python run_analysis.py --export --output my_analysis.json
+
+# Custom symbol for accurate metrics
+python run_analysis.py --symbol NQ
+```
 - Updated `copilot_context.json` - Removed premature RR filtering
 
 ---

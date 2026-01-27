@@ -18,7 +18,7 @@ Benchmark:
     - Above 80% = Elite filter
 
 ═══════════════════════════════════════════════════════════════════════════════
-v2.0 - TIER-AWARE DENIAL TRACKING
+v3.1.2 - TIER-AWARE DENIAL TRACKING
 ═══════════════════════════════════════════════════════════════════════════════
 
 NEW: Tracks denials by TIER:
@@ -102,7 +102,7 @@ class DenialAccuracyEvaluator:
         """
         Analyze denied trade outcomes.
         
-        v2.0: Now tracks TIER-specific denial accuracy!
+        v3.1.2: Now tracks TIER-specific denial accuracy!
         v2.1: Only counts trades >= min_rr as "missed wins"
         
         Args:

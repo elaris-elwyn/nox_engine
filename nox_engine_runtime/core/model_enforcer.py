@@ -13,13 +13,13 @@ except ImportError:
 
 class ModelEnforcer:
     """
-    Model Priority Enforcer v3.0 - Locked Model Set + Hard Trade Limits
+    Model Priority Enforcer v3.1.2 - Locked Model Set + Hard Trade Limits
     
     Ensures only ONE model can speak based on conditions.
     MMXM never executes - it only provides context.
     
     ═══════════════════════════════════════════════════════════════════════════
-    v3.0 - FINAL LOCKED MODEL SET (January 2026)
+    v3.1.2 - FINAL LOCKED MODEL SET (January 2026)
     ═══════════════════════════════════════════════════════════════════════════
     
     ACTIVE MODELS (LOCKED):
@@ -47,7 +47,7 @@ class ModelEnforcer:
     """
     
     # ═══════════════════════════════════════════════════════════════════════════
-    # LOCKED MODEL SET (v3.0)
+    # LOCKED MODEL SET (v3.1.2)
     # ═══════════════════════════════════════════════════════════════════════════
     
     ENABLED_MODELS = ["2024_MENTORSHIP", "SILVER_BULLET"]
@@ -61,7 +61,7 @@ class ModelEnforcer:
     MAX_TRADES_PER_DAY = None      # Allow multiple
     
     # ═══════════════════════════════════════════════════════════════════════════
-    # MODEL-SPECIFIC RISK PROFILES (v3.0 - Cleaned)
+    # MODEL-SPECIFIC RISK PROFILES (v3.1.2 - Cleaned)
     # ═══════════════════════════════════════════════════════════════════════════
     
     MODEL_RISK_PROFILES = {
@@ -92,10 +92,10 @@ class ModelEnforcer:
     TIER_2_MODELS = []  # DISABLED
     
     def __init__(self, config_path=None, enable_risk_management: bool = True):
-        # v3.0: Only enabled models in priority order
+        # v3.1.2: Only enabled models in priority order
         self.priority_order = self.ENABLED_MODELS.copy()
         
-        # v3.0: Trade counting for hard limits
+        # v3.1.2: Trade counting for hard limits
         self._trades_today = 0
         self._trades_this_session = 0
         self._current_session = None
@@ -116,7 +116,7 @@ class ModelEnforcer:
             self.weight_optimizer = ModelWeightOptimizer(base_risk=0.01)
             self.risk_engine = RiskBudgetEngine(daily_risk_pool=0.025)
         
-        # v3.0: Only constraints for ENABLED models
+        # v3.1.2: Only constraints for ENABLED models
         self.constraints = {
             "SILVER_BULLET": {
                 # ICT Silver Bullet: Time + Liquidity + Displacement + FVG entry
@@ -141,7 +141,7 @@ class ModelEnforcer:
                 self.constraints = config.get("constraints", self.constraints)
     
     # ═══════════════════════════════════════════════════════════════════════════
-    # v3.0: HARD TRADE LIMITS
+    # v3.1.2: HARD TRADE LIMITS
     # ═══════════════════════════════════════════════════════════════════════════
     
     def can_take_trade(self, session: str = None) -> tuple:

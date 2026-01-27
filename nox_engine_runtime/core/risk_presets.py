@@ -33,7 +33,7 @@ class RiskPhase(Enum):
 @dataclass
 class RiskPresetV2:
     """
-    Prop-firm compliant risk configuration v2.
+    Prop-firm compliant risk configuration v3.1.2.
     
     Designed using institutional risk constraints:
         - Evaluation: Survive + show consistency
@@ -134,7 +134,7 @@ SCALING_PRESET = RiskPresetV2(
 
 
 # Preset registry
-PRESETS_V2: Dict[str, RiskPresetV2] = {
+PRESETS_V3_1_2: Dict[str, RiskPresetV2] = {
     "evaluation": EVALUATION_PRESET,
     "funded": FUNDED_PRESET,
     "scaling": SCALING_PRESET,
@@ -143,9 +143,9 @@ PRESETS_V2: Dict[str, RiskPresetV2] = {
 
 def get_preset_v2(phase: str) -> RiskPresetV2:
     """Get risk preset v2 by phase name."""
-    if phase not in PRESETS_V2:
-        raise ValueError(f"Unknown preset: {phase}. Options: {list(PRESETS_V2.keys())}")
-    return PRESETS_V2[phase]
+    if phase not in PRESETS_V3_1_2:
+        raise ValueError(f"Unknown preset: {phase}. Options: {list(PRESETS_V3_1_2.keys())}")
+    return PRESETS_V3_1_2[phase]
 
 
 # =============================================================================

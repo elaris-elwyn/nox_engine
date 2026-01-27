@@ -1,5 +1,5 @@
 """
-Model-Specific Exit Manager v3.0
+Model-Specific Exit Manager v3.1.2
 
 Clean exit logic for each model type:
 

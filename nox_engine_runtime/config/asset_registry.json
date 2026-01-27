@@ -1,0 +1,67 @@
+{
+  "NQ": {
+    "class": "INDEX",
+    "unit": "points",
+    "multiplier": 1.0
+  },
+  "ES": {
+    "class": "INDEX",
+    "unit": "points",
+    "multiplier": 1.0
+  },
+  "EURUSD": {
+    "class": "FX",
+    "unit": "pips",
+    "pip_size": 0.0001
+  },
+  "GBPUSD": {
+    "class": "FX",
+    "unit": "pips",
+    "pip_size": 0.0001
+  },
+  "USDJPY": {
+    "class": "FX",
+    "unit": "pips",
+    "pip_size": 0.01
+  },
+  "AUDUSD": {
+    "class": "FX",
+    "unit": "pips",
+    "pip_size": 0.0001
+  },
+  "USDCAD": {
+    "class": "FX",
+    "unit": "pips",
+    "pip_size": 0.0001
+  },
+  "USDCHF": {
+    "class": "FX",
+    "unit": "pips",
+    "pip_size": 0.0001
+  },
+  "NZDUSD": {
+    "class": "FX",
+    "unit": "pips",
+    "pip_size": 0.0001
+  },
+  "XAUUSD": {
+    "class": "COMMODITY",
+    "unit": "points",
+    "multiplier": 0.01
+  },
+  "XAGUSD": {
+    "class": "COMMODITY",
+    "unit": "points",
+    "multiplier": 0.01
+  },
+  "CL": {
+    "class": "COMMODITY",
+    "unit": "points",
+    "multiplier": 0.01
+  },
+  "GC": {
+    "class": "COMMODITY",
+    "unit": "points",
+    "multiplier": 0.1
+  }
+}

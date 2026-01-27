@@ -1,5 +1,5 @@
 """
-NOX ENGINE - Post-Replay Outcome Evaluator (v2.0 - Dynamic RR Architecture)
+NOX ENGINE - Post-Replay Outcome Evaluator (v3.1.2 - Dynamic RR Architecture)
 
 This module provides ICT-consistent trade evaluation AFTER replay.
 It does NOT feed back into NOX decisions.
@@ -14,7 +14,7 @@ Architecture:
     Model-wise Win Rate, R-multiples, Denial Accuracy
 
 ================================================================================
-v2.0 KEY CHANGES (NO MORE FALSE INVALIDS)
+v3.1.2 KEY CHANGES (ENHANCED ANALYSIS SUITE)
 ================================================================================
 
 PHASE 1 - ENTRY PERMISSION (NO RR CHECK):

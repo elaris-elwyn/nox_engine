@@ -1,4 +1,4 @@
-🔥 NOX ENGINE v3.1.1
+🔥 NOX ENGINE v3.1.2
 Neural Observation & Execution
 
 That name is clean, dark, and serious. It sounds like something that doesn't trade often… but never trades randomly.
@@ -33,7 +33,7 @@ No hype. No noise.
 
 ---
 
-## 🎯 Current Capabilities (v3.1.1)
+## 🎯 Current Capabilities (v3.1.2)
 
 ### Core Features
 - **7-Gate Decision Framework**: Time → Liquidity → Structure → PD Arrays → Model → Confidence → Execution
@@ -72,7 +72,7 @@ This is your introduction to NOX ENGINE - a sophisticated ICT-based trading fram
 - **Quality-Focused**: Elite denial accuracy prevents low-quality trades
 - **Asset-Agnostic**: Works correctly across all markets (indices, forex, crypto, stocks)
 
-### Current State (v3.1.1)
+### Current State (v3.1.2)
 - ✅ 5-state trailing system implemented
 - ✅ Model-specific exit logic (MENTORSHIP vs SILVER_BULLET)
 - ✅ Asset classification system (no more metric bugs)

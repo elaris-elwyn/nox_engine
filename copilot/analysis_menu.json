@@ -1,0 +1,43 @@
+{
+  "menu_options": [
+    {
+      "id": 1,
+      "label": "Show Core Performance Metrics",
+      "includes": ["win_rate", "avg_r", "profit_factor"]
+    },
+    {
+      "id": 2,
+      "label": "Position Sizing & Capital Survival Simulator",
+      "requires_user_input": true
+    },
+    {
+      "id": 3,
+      "label": "Generate Equity & Drawdown Charts",
+      "charts": ["equity_curve", "drawdown"]
+    },
+    {
+      "id": 4,
+      "label": "Generate Annotated Trade Charts",
+      "scope": "per_trade"
+    },
+    {
+      "id": 5,
+      "label": "Model Performance Comparison",
+      "models": ["2024_MENTORSHIP", "SILVER_BULLET"]
+    },
+    {
+      "id": 6,
+      "label": "Denial Accuracy Report",
+      "threshold": ">=2R"
+    },
+    {
+      "id": 7,
+      "label": "Advanced Quant Diagnostics",
+      "optional": true
+    },
+    {
+      "id": 0,
+      "label": "Exit"
+    }
+  ]
+}

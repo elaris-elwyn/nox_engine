@@ -1,0 +1,92 @@
+{
+  "project_name": "NOX Engine",
+  "phase": "strategy_refinement_testing",
+  "core_rule": "DO_NOT_MODIFY_STRATEGY_OR_SIGNALS",
+
+  "philosophy": {
+    "primary_goal": "high_quality_trades_with_minimum_2R",
+    "acceptable_winrate": "30-45_percent",
+    "losses_are_expected": true,
+    "breakeven_is_success": true,
+    "capital_preservation_is_priority": true,
+    "skip_is_better_than_force": true
+  },
+
+  "execution_axioms": {
+    "minimum_rr": 2.0,
+    "entries_only_after_structure_and_pd_array": true,
+    "no_indicator_additions": true,
+    "no_predictive_logic": true,
+    "do_not_optimize_for_winrate": true
+  },
+
+  "analysis_scope": {
+    "allowed_changes": [
+      "visualization",
+      "analysis_metrics",
+      "position_sizing_tools",
+      "equity_curve",
+      "denial_accuracy",
+      "model_comparison"
+    ],
+    "forbidden_changes": [
+      "entry_logic",
+      "exit_logic",
+      "pd_array_detection",
+      "market_structure_logic"
+    ]
+  },
+
+  "asset_handling": {
+    "auto_detect_asset_type": true,
+    "index_units": "points",
+    "fx_units": "pips",
+    "crypto_units": "points",
+    "always_use_r_multiple_for_quality": true
+  },
+
+  "models_active": [
+    "2024_MENTORSHIP",
+    "SILVER_BULLET"
+  ],
+
+  "models_disabled": [
+    "UNICORN",
+    "VENOM"
+  ],
+
+  "visualization_rules": {
+    "no_3d_visuals": true,
+    "one_trade_one_chart": true,
+    "charts_must_show": [
+      "entry",
+      "exit",
+      "stop_loss",
+      "take_profit",
+      "pd_array_zone",
+      "market_structure_event",
+      "trade_reason_text"
+    ],
+    "equity_curve_rules": {
+      "single_clean_line": true,
+      "drawdown_overlay": true,
+      "r_multiple_only": true
+    }
+  },
+
+  "analysis_outputs": {
+    "required": [
+      "equity_curve",
+      "drawdown_curve",
+      "trade_review_dashboard",
+      "denial_accuracy_report",
+      "model_performance_report"
+    ]
+  },
+
+  "ai_guardrails": {
+    "if_conflict_detected": "ASK_USER",
+    "if_strategy_change_requested": "REJECT",
+    "if_risk_rules_removed": "WARN"
+  }
+}

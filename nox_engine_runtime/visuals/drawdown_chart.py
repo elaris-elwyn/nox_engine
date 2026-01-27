@@ -9,7 +9,7 @@ Plots:
 
 Usage:
     from visuals.drawdown_chart import generate_drawdown_chart
-    generate_drawdown_chart(trade_results, output_dir="charts")
+    generate_drawdown_chart(trade_results, output_dir="analysis_results")
 """
 
 from typing import List, Any, Optional, Tuple
@@ -180,9 +180,91 @@ def calculate_r_curve(trades: List[Any]) -> Tuple[List[datetime], List[float], L
     return timestamps, cumulative_r, drawdown_r
 
 
+def generate_clean_equity_curve(
+    trades: List[Any],
+    output_dir: str = "analysis_results",
+    show: bool = False
+) -> Optional[str]:
+    """
+    Generate clean R-based equity curve with drawdown overlay.
+    
+    Args:
+        trades: List of TradeResult objects
+        output_dir: Directory for output
+        show: Whether to display the chart
+    
+    Returns:
+        Path to saved chart or None
+    """
+    if not HAS_MATPLOTLIB:
+        print("  ⚠️  matplotlib not installed. Cannot generate equity curve.")
+        return None
+    
+    if not trades:
+        print("  ⚠️  No trades to chart")
+        return None
+    
+    # Calculate R-based equity curve
+    _, cum_r, dd_r = calculate_r_curve(trades)
+    
+    if not cum_r:
+        print("  ⚠️  No valid trades for equity curve")
+        return None
+    
+    # Create output directory
+    Path(output_dir).mkdir(parents=True, exist_ok=True)
+    
+    # Create clean figure - ONE LINE, ONE SCALE, ONE DD OVERLAY
+    fig, ax = plt.subplots(figsize=(14, 6))
+    
+    trade_numbers = list(range(1, len(cum_r) + 1))
+    
+    # Plot equity curve (R-based)
+    ax.plot(trade_numbers, cum_r, label="Equity (R)", linewidth=2, color='blue')
+    
+    # Fill drawdown area (red, below zero line)
+    ax.fill_between(trade_numbers, dd_r, 0,
+                    color="red", alpha=0.25, label="Drawdown")
+    
+    # Zero line
+    ax.axhline(0, linestyle="--", alpha=0.4, color='gray')
+    
+    # Labels and title
+    ax.legend(loc='upper left')
+    ax.set_title("NOX Engine – Equity Curve (R-Multiple)", fontweight='bold')
+    ax.set_ylabel("R")
+    ax.set_xlabel("Trade #")
+    ax.grid(True, alpha=0.3)
+    ax.xaxis.set_major_locator(MaxNLocator(integer=True))
+    
+    # Add final R value annotation
+    final_r = cum_r[-1]
+    color = 'green' if final_r >= 0 else 'red'
+    ax.annotate(f'{final_r:+.2f}R', 
+                xy=(trade_numbers[-1], final_r),
+                xytext=(10, 0), textcoords='offset points',
+                fontsize=12, color=color, fontweight='bold',
+                bbox=dict(boxstyle='round,pad=0.3', facecolor='white', alpha=0.8))
+    
+    plt.tight_layout()
+    
+    # Save
+    output_path = os.path.join(output_dir, "equity_curve_clean.png")
+    plt.savefig(output_path, dpi=150, bbox_inches='tight',
+                facecolor='white', edgecolor='none')
+    
+    if show:
+        plt.show()
+    else:
+        plt.close()
+    
+    print(f"  ✅ Saved clean equity curve: {output_path}")
+    return output_path
+
+
 def generate_drawdown_chart(
     trades: List[Any],
-    output_dir: str = "charts",
+    output_dir: str = "analysis_results",
     show: bool = False
 ) -> Optional[str]:
     """
@@ -370,7 +452,7 @@ def generate_drawdown_chart(
 
 def generate_model_drawdown_chart(
     trades: List[Any],
-    output_dir: str = "charts",
+    output_dir: str = "analysis_results",
     show: bool = False
 ) -> Optional[str]:
     """

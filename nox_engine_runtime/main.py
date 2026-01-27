@@ -1,5 +1,5 @@
 """
-NOX ENGINE v3.1 - Main Entry Point
+NOX ENGINE v3.1.2 - Main Entry Point
 
 A deterministic market observer that thinks like ICT but behaves like software.
 
@@ -65,7 +65,7 @@ def main():
     #Stocks: AAPL, TSLA, etc.
     #Futures: O:NQM25 (options on NQ June 2025)
 
-    SYMBOL = "C:EURUSD"  # Nasdaq 100 Index on Polygon
+    SYMBOL = "I:NDX"  # Nasdaq 100 Index on Polygon
     INTERVAL = "15m"       # Candle interval: 1m, 5m, 15m, 30m, 1h, 1d
     
     # Date Range - Using Polygon for extended history

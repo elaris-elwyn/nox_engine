@@ -5,6 +5,8 @@ Provides automatic asset-type detection for proper metric formatting.
 Prevents FX assumptions from corrupting index/crypto analysis.
 """
 
+import json
+from pathlib import Path
 from typing import Dict, Any
 
 
@@ -12,43 +14,30 @@ from typing import Dict, Any
 # ASSET REGISTRY (Single Source of Truth)
 # ═══════════════════════════════════════════════════════════════════════════════
 
-ASSET_DEFINITIONS = {
-    "indices": {
-        "symbols": ["^NDX", "^SPX", "^DJI", "NQ", "ES", "YM", "I:NDX", "I:SPX", "I:DJI"],
-        "unit": "points",
-        "multiplier": 1.0,
-        "description": "Index futures and spot indices"
-    },
-    "forex": {
-        "symbols": ["EURUSD", "GBPUSD", "USDJPY", "XAUUSD", "C:EURUSD", "C:GBPUSD"],
-        "unit": "pips",
-        "multiplier": 10000.0,  # Standard FX pip multiplier
-        "description": "Currency pairs and metals"
-    },
-    "crypto": {
-        "symbols": ["BTCUSD", "ETHUSD", "X:BTCUSD", "X:ETHUSD"],
-        "unit": "points",
-        "multiplier": 1.0,
-        "description": "Cryptocurrency pairs"
-    },
-    "stocks": {
-        "symbols": ["AAPL", "TSLA", "GOOGL"],
-        "unit": "points",
-        "multiplier": 1.0,
-        "description": "Individual stocks"
-    },
-    "commodities": {
-        "symbols": ["CL", "GC", "SI"],
-        "unit": "points",
-        "multiplier": 1.0,
-        "description": "Commodity futures"
-    }
-}
+def load_asset_registry() -> Dict[str, Dict[str, Any]]:
+    """
+    Load asset registry from config file.
+    
+    Returns:
+        Dict mapping symbol to asset specifications
+    """
+    config_path = Path(__file__).parent.parent / "config" / "asset_registry.json"
+    
+    try:
+        with open(config_path, 'r') as f:
+            return json.load(f)
+    except FileNotFoundError:
+        # Fallback defaults
+        return {
+            "EURUSD": {"class": "FX", "unit": "pips", "pip_size": 0.0001},
+            "GBPUSD": {"class": "FX", "unit": "pips", "pip_size": 0.0001},
+            "NQ": {"class": "INDEX", "unit": "points", "multiplier": 1.0},
+            "ES": {"class": "INDEX", "unit": "points", "multiplier": 1.0}
+        }
 
 
-# ═══════════════════════════════════════════════════════════════════════════════
-# DETECTION FUNCTIONS
-# ═══════════════════════════════════════════════════════════════════════════════
+ASSET_REGISTRY = load_asset_registry()
+
 
 def detect_asset_type(symbol: str) -> Dict[str, Any]:
     """
@@ -61,16 +50,26 @@ def detect_asset_type(symbol: str) -> Dict[str, Any]:
         Dict with asset_type, unit, multiplier, description
     """
     symbol = symbol.upper()
-
-    for asset_type, config in ASSET_DEFINITIONS.items():
-        for s in config["symbols"]:
-            if s.upper() in symbol:
-                return {
-                    "asset_type": asset_type,
-                    "unit": config["unit"],
-                    "multiplier": config["multiplier"],
-                    "description": config["description"]
-                }
+    
+    # Check direct symbol match
+    if symbol in ASSET_REGISTRY:
+        spec = ASSET_REGISTRY[symbol]
+        return {
+            "asset_type": spec["class"].lower(),
+            "unit": spec["unit"],
+            "multiplier": spec.get("multiplier", 1.0) if spec["class"] != "FX" else (1.0 / spec.get("pip_size", 0.0001)),
+            "description": f"{spec['class']} asset"
+        }
+    
+    # Check partial matches for variations
+    for reg_symbol, spec in ASSET_REGISTRY.items():
+        if reg_symbol.upper() in symbol:
+            return {
+                "asset_type": spec["class"].lower(),
+                "unit": spec["unit"],
+                "multiplier": spec.get("multiplier", 1.0) if spec["class"] != "FX" else (1.0 / spec.get("pip_size", 0.0001)),
+                "description": f"{spec['class']} asset"
+            }
 
     # Default fallback for unknown symbols
     return {
@@ -121,20 +120,19 @@ def get_asset_summary(symbol: str) -> str:
 
 def validate_asset_definitions():
     """Validate that asset definitions are properly structured."""
-    required_keys = ["symbols", "unit", "multiplier", "description"]
-
-    for asset_type, config in ASSET_DEFINITIONS.items():
+    for symbol, spec in ASSET_REGISTRY.items():
+        required_keys = ["class", "unit"]
         for key in required_keys:
-            if key not in config:
-                raise ValueError(f"Asset type '{asset_type}' missing required key '{key}'")
+            if key not in spec:
+                raise ValueError(f"Symbol '{symbol}' missing required key '{key}'")
 
-        if not isinstance(config["symbols"], list):
-            raise ValueError(f"Asset type '{asset_type}': 'symbols' must be a list")
+        if spec["class"] not in ["FX", "INDEX", "COMMODITY", "CRYPTO", "STOCK"]:
+            raise ValueError(f"Symbol '{symbol}' has invalid class '{spec['class']}'")
 
-        if not isinstance(config["multiplier"], (int, float)):
-            raise ValueError(f"Asset type '{asset_type}': 'multiplier' must be numeric")
+        if spec["class"] == "FX" and "pip_size" not in spec:
+            raise ValueError(f"FX symbol '{symbol}' missing pip_size")
 
-    print("✅ Asset definitions validated successfully")
+    print("✅ Asset registry validated successfully")
 
 
 if __name__ == "__main__":
@@ -142,6 +140,6 @@ if __name__ == "__main__":
     validate_asset_definitions()
 
     # Test examples
-    test_symbols = ["I:NDX", "NQ", "EURUSD", "BTCUSD", "UNKNOWN"]
+    test_symbols = ["NQ", "ES", "EURUSD", "GBPUSD", "UNKNOWN"]
     for symbol in test_symbols:
         print(get_asset_summary(symbol))

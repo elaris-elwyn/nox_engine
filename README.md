@@ -1,4 +1,4 @@
-# 🌑 NOX ENGINE v3.1.1
+# 🌑 NOX ENGINE v3.1.2
 
 **Neural Observation & Execution**
 
@@ -12,7 +12,7 @@ A deterministic market observation system built around ICT (Inner Circle Trader)
 
 ---
 
-## 🚀 Key Features v3.1.1
+## 🚀 Key Features v3.1.2
 
 ### 🎯 Asset-Aware Analysis System
 - **Dynamic Units**: Automatic detection of indices (points), forex (pips), crypto (points)
@@ -32,17 +32,18 @@ A deterministic market observation system built around ICT (Inner Circle Trader)
 - **Quality Over Quantity**: Captures high-expectancy trades without artificial limits
 - **Institutional Grade**: Maintains prop-firm level filtering
 
-### 📊 Comprehensive Analysis Suite
-- **Post-Replay Evaluation**: Complete trade outcome analysis
-- **Model Performance**: Per-model expectancy and R-distribution
-- **Visual Analytics**: Charts, Excel exports, 3D visualizations
-- **Quality Scoring**: 95/100 institutional grade assessment
+### 📊 Professional Analysis Suite
+- **8 Interactive Options**: Core metrics, position sizing simulator, equity charts, trade annotations
+- **Model Comparison**: 2024_MENTORSHIP vs SILVER_BULLET performance analysis
+- **Advanced Quant Diagnostics**: MFE/MAE ratios, variance, skewness, tail ratio analysis
+- **AI-Guided Development**: Copilot specification system with guardrails
+- **Professional Structure**: `analysis_results/` folder with organized outputs
 
 ---
 
 ## 📋 Changelog
 
-### v3.1.1 (January 27, 2026) - Asset Classification & Metric Accuracy
+### v3.1.2 (January 27, 2026) - Advanced Analysis Suite & Professional Structure
 
 **🎯 Asset-Aware Metric System**
 
@@ -77,6 +78,56 @@ EURUSD: 375 pips captured ✅ (Correct)
 - `visuals/metrics.py` - Updated for dynamic calculations
 - `run_analysis.py` - Added `--symbol` parameter
 - `README.md` - Updated documentation
+
+---
+
+### v3.1.2 (January 27, 2026) - Advanced Analysis Suite & Professional Structure
+
+**🎯 Comprehensive Analysis System Overhaul**
+
+Complete redesign of the post-replay analysis system with professional-grade features and AI-guided development.
+
+#### New Interactive Analysis Menu (8 Options)
+
+| Option | Feature | Description |
+|--------|---------|-------------|
+| **1** | Core Performance Metrics | Win rate, avg R, profit factor, expectancy |
+| **2** | Position Sizing Simulator | Interactive capital survival analysis with custom parameters |
+| **3** | Equity & Drawdown Charts | Combined equity curve and drawdown visualization |
+| **4** | Annotated Trade Charts | Individual trade charts with decision markers |
+| **5** | Model Performance Comparison | Compare 2024_MENTORSHIP vs SILVER_BULLET models |
+| **6** | Denial Accuracy Report | Elite denial accuracy analysis (>=2R threshold) |
+| **7** | Advanced Quant Diagnostics | MFE/MAE ratios, variance, skewness, tail ratio |
+
+#### Professional Output Organization
+
+**Folder Restructuring:**
+- `charts/` → `analysis_results/` (Professional naming)
+- Organized subfolders for different chart types
+- Clear separation of runtime vs analysis artifacts
+
+#### AI-Guided Development Framework
+
+**New Copilot System:**
+- `copilot/copilot_context.json` - AI guardrails and development philosophy
+- `copilot/dashboard_schema.json` - Structured dashboard specifications
+- `copilot/analysis_menu.json` - Interactive menu configuration
+
+#### Advanced Quantitative Features
+
+**New Analysis Capabilities:**
+- **Position Sizing Simulator**: Capital survival analysis with drawdown limits
+- **Model Comparison**: Side-by-side performance metrics between models
+- **Denial Accuracy**: >=2R threshold analysis for missed opportunities
+- **Quant Diagnostics**: Statistical analysis (variance, skewness, tail ratios)
+
+#### Files Added/Modified
+- `run_analysis.py` - Complete menu system overhaul with 6 new methods
+- `analysis/quant_analytics.py` - **NEW** advanced quantitative metrics
+- `copilot/` - **NEW** AI guidance specification folder
+- `visuals/drawdown_chart.py` - Updated for new folder structure
+- `README.md` - Updated documentation and menu options
+- `RUNBOOK.md` - Updated with new analysis features
 
 #### Impact on Analysis
 - **NQ Futures**: Realistic point values instead of million+ pip nonsense
@@ -739,14 +790,13 @@ After running analysis, an interactive menu appears:
 ==================================================
   📊 POST-ANALYSIS OPTIONS
 ==================================================
-  1. Show Points/Pips Metrics
-  2. Export to Excel
-  3. Generate Charts (TradingView-style)
-  4. Generate 3D Visualizations
-  5. Generate Drawdown Charts
-  6. Export to JSON
-  7. Run All Exports & Visuals
-  8. Re-show Analysis Report
+  1. Show Core Performance Metrics
+  2. Position Sizing & Capital Survival Simulator
+  3. Generate Equity & Drawdown Charts
+  4. Generate Annotated Trade Charts
+  5. Model Performance Comparison
+  6. Denial Accuracy Report
+  7. Advanced Quant Diagnostics
   0. Exit
 ==================================================
 ```
@@ -761,12 +811,13 @@ pip install matplotlib mplfinance openpyxl numpy
 
 | Menu Option | Output | Description |
 |-------------|--------|-------------|
-| 1. Points/Pips | Terminal | Detailed points risked/captured, MFE/MAE analysis |
-| 2. Excel | `nox_analysis.xlsx` | Multi-sheet workbook with trades, model stats, denial analysis |
-| 3. Charts | `charts/*.png` | TradingView-style candlestick charts with entry/SL/TP markers |
-| 4. 3D | `charts/3d_*.png` | 3D R-progression and model comparison visualizations |
-| 5. Equity Curves | `charts/equity_curve.png` | Equity curve analysis (points + R-multiple with HWM) |
-| 5. Equity Curves | `charts/model_equity_comparison.png` | Per-model equity curve comparison |
+| 1. Core Metrics | Terminal | Win rate, average R, profit factor, expectancy |
+| 2. Position Sizing | Interactive | Capital survival simulator with custom risk parameters |
+| 3. Equity Charts | `analysis_results/equity_*.png` | Combined equity and drawdown visualization |
+| 4. Trade Charts | `analysis_results/trade_charts/*.png` | Annotated individual trade charts with decision markers |
+| 5. Model Comparison | Terminal | Performance comparison between models (2024_MENTORSHIP vs SILVER_BULLET) |
+| 6. Denial Report | Terminal | Elite denial accuracy analysis (>=2R threshold) |
+| 7. Quant Diagnostics | Terminal | Advanced metrics: MFE/MAE, variance, skewness, tail ratio |
 
 ### Excel Export Contents
 
@@ -1088,7 +1139,13 @@ nox_engine/
 │   │   ├── __init__.py
 │   │   ├── outcome_evaluator.py # ICT-consistent TP/SL evaluation
 │   │   ├── model_performance.py # Per-model win rate, R-multiples
-│   │   └── denial_accuracy.py   # Elite metric: denial accuracy
+│   │   ├── denial_accuracy.py   # Elite metric: denial accuracy
+│   │   ├── asset_utils.py       # Asset type detection and formatting
+│   │   ├── quant_analytics.py   # Advanced quantitative metrics
+│   │   └── copilot/             # AI guidance specifications
+│   │       ├── copilot_context.json    # AI guardrails and philosophy
+│   │       ├── dashboard_schema.json   # Dashboard structure specification
+│   │       └── analysis_menu.json      # Interactive menu options
 │   │
 │   ├── replay/                  # 🔄 Trade simulation module
 │   │   ├── __init__.py

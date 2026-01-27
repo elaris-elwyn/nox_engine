@@ -299,7 +299,7 @@ class HTFTrailingManager:
     Kept for backward compatibility.
     """
 
-    # v3.0: Only 2024_MENTORSHIP gets trailing
+    # v3.1.2: Only 2024_MENTORSHIP gets trailing
     DEFAULT_CONFIGS: Dict[str, ModelTrailConfig] = {
         "2024_MENTORSHIP": ModelTrailConfig(
             be_trigger_r=1.0,

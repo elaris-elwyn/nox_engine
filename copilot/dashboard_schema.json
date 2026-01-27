@@ -1,0 +1,115 @@
+{
+  "dashboard_name": "NOX Trade Review Dashboard",
+  "version": "1.0",
+  "purpose": "post_trade_analysis_and_capital_survivability",
+
+  "sections": [
+    {
+      "id": "overview",
+      "title": "System Overview",
+      "metrics": [
+        "total_trades",
+        "win_rate",
+        "breakeven_rate",
+        "loss_rate",
+        "average_r",
+        "profit_factor",
+        "expectancy",
+        "max_drawdown_r"
+      ]
+    },
+
+    {
+      "id": "position_sizing",
+      "title": "Position Sizing Simulator",
+      "inputs": [
+        {
+          "name": "initial_capital",
+          "type": "float",
+          "description": "Starting account balance"
+        },
+        {
+          "name": "max_total_drawdown_percent",
+          "type": "float",
+          "description": "Maximum allowed total drawdown"
+        },
+        {
+          "name": "max_daily_drawdown_percent",
+          "type": "float",
+          "description": "Maximum allowed daily drawdown"
+        },
+        {
+          "name": "risk_per_trade_percent",
+          "type": "float",
+          "description": "Risk allocated per trade"
+        }
+      ],
+      "outputs": [
+        "max_risk_per_trade",
+        "capital_survival_days",
+        "worst_case_loss_sequence",
+        "end_of_day_equity",
+        "account_blown_flag"
+      ]
+    },
+
+    {
+      "id": "equity_analysis",
+      "title": "Equity & Drawdown",
+      "charts": [
+        "equity_curve_r",
+        "drawdown_curve_r",
+        "high_water_mark"
+      ]
+    },
+
+    {
+      "id": "trade_lifecycle",
+      "title": "Trade Lifecycle Review",
+      "features": [
+        "one_trade_one_chart",
+        "entry_exit_markers",
+        "pd_array_zone_overlay",
+        "market_structure_annotation",
+        "exit_reason_label"
+      ]
+    },
+
+    {
+      "id": "model_performance",
+      "title": "Model Performance",
+      "metrics": [
+        "trades_per_model",
+        "win_rate_per_model",
+        "average_r_per_model",
+        "profit_factor_per_model",
+        "fat_tail_percentage"
+      ]
+    },
+
+    {
+      "id": "denial_analysis",
+      "title": "Denial Accuracy",
+      "metrics": [
+        "denied_trades_count",
+        "correct_denials",
+        "missed_wins_above_2R",
+        "denial_accuracy_percent",
+        "r_saved_by_denial"
+      ]
+    },
+
+    {
+      "id": "quant_diagnostics",
+      "title": "Advanced Quant Metrics",
+      "optional": true,
+      "metrics": [
+        "mfe_mae_ratio",
+        "r_per_candle",
+        "variance_of_r",
+        "skewness_of_returns",
+        "tail_ratio"
+      ]
+    }
+  ]
+}
