@@ -142,7 +142,7 @@ MIT License — see [LICENSE](LICENSE) for details.
 **Lucario (Rubesh)**
 
 - 📧 Email: [rubesh0903@gmail.com](mailto:rubesh0903@gmail.com)
-- 🐙 GitHub: [@rubesh0903](https://github.com/rubesh0903)
+- 🐙 GitHub: [@ᴇʟᴀʀɪꜱ](https://github.com/elaris-elwyn)
 
 ---
 
