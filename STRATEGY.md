@@ -1,4 +1,4 @@
-# 📈 NOX ENGINE TRADING STRATEGY
+# 📈 NOX ENGINE TRADING STRATEGY v3.1.6
 
 > *"Time reveals. Liquidity confirms. Execution follows."*
 
@@ -7,6 +7,149 @@ This document explains the ICT-based trading strategy implemented in NOX Engine.
 ---
 
 ## 📋 Strategy Updates
+
+### v3.1.6 (February 2, 2026) - Hardened VAPS & Structural Lock Trailing
+
+**🔧 VAPS Formula Hardened (CRITICAL FIX):**
+
+Fixed silent risk inflation bug in VAPS. The old formula could oversize positions in dead markets.
+
+#### The Problem
+```
+OLD: vol_scalar = target_vol / (atr / price)
+     → In dead market (low ATR), this could give vol_scalar > 1.0
+     → Oversizing = 33% worst-case DD
+```
+
+#### The Fix
+```
+NEW: atr_ratio = atr / stop_distance
+     vol_scalar = target_atr_ratio / atr_ratio
+     vol_scalar = clip(vol_scalar, 0.5, 1.0)  # NEVER > 1.0
+```
+
+#### Impact on DD
+| Scenario | Old VAPS | New VAPS |
+|----------|----------|----------|
+| Dead market (ATR < 50%) | Could upsize 1.5x | Max 1.0x |
+| Normal market | 1.0x | 1.0x |
+| Hot market (ATR > 150%) | 0.67x | 0.5x |
+| **Worst-case DD** | ~33% | **Target 10-15%** |
+
+**🔒 ICT Structural Lock Trailing:**
+
+Trail using structure that CAUSED expansion, not price noise.
+
+| Phase | R Level | Stop Placement | Why |
+|-------|---------|----------------|-----|
+| Initial | Entry | Liquidity sweep extreme | Max loss = 1R |
+| BE | +1R | Entry | Risk-free |
+| Displacement | +2R | Displacement candle | Locks impulse |
+| Structure | +3R | HL/LH | Locks trend |
+| FVG Lock | +5R | FVG CE (50%) | Locks expansion |
+
+#### Why This Matters
+- ✅ Stops don't sit where liquidity hunts
+- ✅ Winners breathe (fat tails stay intact)
+- ✅ DD collapses without killing expectancy
+- ✅ Turns PF 2.15 into capital-preserving PF 2.15
+
+---
+
+### v3.1.5 (February 2, 2026) - Quantitative Risk Shell
+
+**🎲 Capital Stress Testing:**
+
+Added Monte Carlo simulation for drawdown stress testing. This is pure analysis that doesn't touch strategy logic.
+
+#### Design Principles (Strategy-Safe)
+- ✅ Uses R-multiples only (strategy-agnostic)
+- ✅ No indicators or signal changes
+- ✅ No curve fitting or strategy mutation
+- ✅ Compatible with locked strategy system
+- ✅ Lives in `analysis/` (outside strategy lock)
+
+#### Outputs
+| Metric | Description |
+|--------|-------------|
+| 95% DD | Drawdown you'll hit 5% of the time |
+| Worst DD | Absolute worst case in 5000 simulations |
+| Risk of Ruin | Probability of 50%+ drawdown |
+| Optimal Risk | Best risk level for growth/DD balance |
+
+#### Current Results (249 trades @ 1% risk)
+```
+95th Percentile DD:  21.63%
+Worst Case DD:       37.01%
+Risk of Ruin:        0.00%
+DD Stress Grade:     B (GOOD)
+```
+
+---
+
+### v3.1.3 (January 27, 2026) - Strategy Guard & Context-Aware Model Selection
+
+**🔒 Strategy Protection System:**
+
+Implemented professional-grade strategy integrity verification to prevent silent strategy drift and protect against AI-induced overfitting.
+
+#### Strategy Guard System
+
+| Component | Purpose |
+|-----------|--------|
+| `STRATEGY_LOCK.json` | Manifest of 14 locked files + performance envelope |
+| `core/strategy_guard.py` | SHA-256 hash verification at startup |
+| `.strategy_hashes.json` | Baseline hash manifest |
+| `copilot_context.json` | AI restrictions block |
+
+#### Locked Files (14 Core Strategy Files)
+```
+✅ core/time_engine.py
+✅ core/liquidity_engine.py
+✅ core/structure_engine.py
+✅ core/pd_array_engine.py
+✅ core/model_enforcer.py
+✅ core/confidence_engine.py
+✅ core/fsm_engine.py
+✅ core/fsm_engine_v2.py
+✅ core/exit_manager.py
+✅ core/htf_trailing.py
+✅ core/risk_engine.py
+✅ models/2024_mentorship.json
+✅ models/silver_bullet.json
+✅ copilot/copilot_context.json
+```
+
+#### Context-Aware Model Selection
+
+**Problem Identified:** SILVER_BULLET model was never selected because 2024_MENTORSHIP checked first with simpler requirements.
+
+**Solution:** Time-window based model arbitration without modifying strategy logic:
+- 🎯 **10:00–11:00 AM NY** — SILVER_BULLET eligible (AM scalp window)
+- 🎯 **2:00–3:00 PM NY** — SILVER_BULLET eligible (PM scalp window)
+- All other times: 2024_MENTORSHIP handles signals exclusively
+
+**Key Insight:** This is NOT strategy modification—it's arbitration logic. The model requirements remain unchanged.
+
+#### Performance Envelope
+```json
+"acceptable_performance": {
+  "win_rate": [0.30, 0.45],
+  "denial_accuracy": [0.65, 0.80]
+}
+```
+
+#### Latest Performance
+| Metric | Value |
+|--------|-------|
+| Total Trades | 249 |
+| Win Rate | 36.36% |
+| Avg R | 0.55 |
+| Profit Factor | 2.15 |
+| Denial Accuracy | 74.71% |
+| Fat Tails (3R+) | 60.3% |
+
+---
 
 ### v3.1.2 (January 27, 2026) - Asset Classification & Metric Accuracy
 

@@ -1,3 +1,14 @@
+## 🔒 STRATEGY PROTECTION GUIDE - NOX ENGINE v3.1.5
+
+> **STATUS: IMPLEMENTED** ✅
+> 
+> The Strategy Guard system described below has been fully implemented in v3.1.3.
+> See `STRATEGY_LOCK.json`, `core/strategy_guard.py`, and `.strategy_hashes.json`.
+>
+> **v3.1.5 UPDATE:** Analysis modules (`analysis/vaps_optimizer.py`, `analysis/fvg_structural_trail.py`, 
+> `analysis/monte_carlo_dd.py`) are intentionally NOT locked as they don't affect strategy logic.
+
+---
 There are 3 practical layers you can combine. I’ll give you the clean, professional way used in real quant/dev teams.
 
 🔒 LEVEL 1 — OS-LEVEL FILE LOCK (STRONG, SIMPLE, EFFECTIVE)
@@ -179,3 +190,52 @@ Locking code is not paranoia — it’s professional discipline.
 “If it works, protect it.”
 
 You’re officially at the stage where engineering matters more than ideas.
+---
+
+## 🎯 IMPLEMENTED SOLUTION (v3.1.3)
+
+The following files are now protected by the Strategy Guard system:
+
+### Locked Files (14 Core Strategy Files)
+```
+✅ core/time_engine.py
+✅ core/liquidity_engine.py
+✅ core/structure_engine.py
+✅ core/pd_array_engine.py
+✅ core/model_enforcer.py
+✅ core/confidence_engine.py
+✅ core/fsm_engine.py
+✅ core/fsm_engine_v2.py
+✅ core/exit_manager.py
+✅ core/htf_trailing.py
+✅ core/risk_engine.py
+✅ models/2024_mentorship.json
+✅ models/silver_bullet.json
+✅ copilot/copilot_context.json
+```
+
+### Protection Mechanism
+1. **Pre-Run Hash Check**: `main.py` verifies all 14 files at startup
+2. **Baseline Hashes**: `.strategy_hashes.json` stores SHA-256 hashes
+3. **Performance Envelope**: `STRATEGY_LOCK.json` defines acceptable bounds
+4. **AI Restrictions**: `copilot_context.json` blocks AI from optimizing locked parameters
+
+### To Update Hashes (After Intentional Changes)
+```bash
+cd nox_engine_runtime
+python -c "from core.strategy_guard import initialize_hashes; initialize_hashes()"
+```
+
+### Verification Output
+```
+✅ Strategy integrity verified (14 files)
+[INFO] All hashes match baseline
+```
+
+If any locked file is modified without updating hashes:
+```
+🚨 STRATEGY INTEGRITY FAILED
+Modified files detected:
+  - core/model_enforcer.py
+Aborting to protect strategy integrity.
+```

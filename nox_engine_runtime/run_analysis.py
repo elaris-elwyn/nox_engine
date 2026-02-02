@@ -48,6 +48,8 @@ from dataclasses import asdict
 from analysis.outcome_evaluator import OutcomeEvaluator, TradeResult
 from analysis.model_performance import ModelPerformanceAnalyzer, analyze_and_print
 from analysis.denial_accuracy import DenialAccuracyEvaluator
+from analysis.monte_carlo_dd import MonteCarloDD, run_monte_carlo_analysis
+from analysis.vaps_optimizer import VAPSOptimizer, EquityCurveCircuitBreaker, VolatilityRegime
 
 # Visualization imports (optional - may not be installed)
 VISUALS_AVAILABLE = False
@@ -860,6 +862,140 @@ class NOXAnalyzer:
         if mfe_mae_ratio < 1.5:
             print("⚠️  Low MFE/MAE ratio - winners not sufficiently larger than losers")
 
+    def run_monte_carlo_dd(self, risk_pct: float = 1.0, simulations: int = 5000):
+        """
+        Run Monte Carlo Drawdown Stress Test.
+        
+        This is pure analysis - does not touch strategy logic.
+        Uses R-multiples only to simulate different trade orderings.
+        
+        Args:
+            risk_pct: Risk percentage per trade (default 1%)
+            simulations: Number of Monte Carlo simulations (default 5000)
+        """
+        if not self.allowed_results:
+            print("❌ No trades to analyze for Monte Carlo simulation")
+            return
+        
+        # Extract R-multiples from allowed trades
+        r_values = [t.actual_r for t in self.allowed_results if t.actual_r is not None]
+        
+        if len(r_values) < 20:
+            print(f"❌ Need at least 20 trades for Monte Carlo testing (have {len(r_values)})")
+            return
+        
+        print(f"\n🎲 Running Monte Carlo simulation with {len(r_values)} trades...")
+        
+        try:
+            mc = MonteCarloDD(
+                r_multiples=r_values,
+                simulations=simulations,
+                risk_per_trade=risk_pct / 100
+            )
+            mc.print_report()
+            
+            # Also show risk comparison
+            print("\n")
+            mc.print_risk_comparison()
+            
+        except Exception as e:
+            print(f"❌ Monte Carlo Error: {e}")
+
+    def run_vaps_circuit_breaker_analysis(self):
+        """
+        Run VAPS and Equity Curve Circuit Breaker analysis.
+        
+        Simulates how the circuit breaker would have performed
+        on your trade history.
+        """
+        if not self.allowed_results:
+            print("❌ No trades to analyze")
+            return
+        
+        print("\n" + "=" * 70)
+        print("⚡ EQUITY CURVE CIRCUIT BREAKER SIMULATION")
+        print("=" * 70)
+        
+        # Initialize circuit breaker
+        circuit_breaker = EquityCurveCircuitBreaker(
+            rolling_window=5,
+            min_win_rate=0.20,
+            dd_threshold=0.03,
+            recovery_r_threshold=2.0,
+            risk_reduction=0.50
+        )
+        
+        # Simulate with starting equity
+        starting_equity = 10000.0
+        current_equity = starting_equity
+        circuit_breaker.peak_equity = starting_equity
+        
+        triggers = 0
+        reduced_risk_trades = 0
+        saved_r = 0.0
+        
+        r_values = [t.actual_r for t in self.allowed_results if t.actual_r is not None]
+        
+        print(f"\n  Simulating {len(r_values)} trades with $10,000 starting equity...")
+        print("-" * 70)
+        
+        for i, r in enumerate(r_values):
+            # Check circuit breaker before trade
+            status = circuit_breaker.check_pre_trade(current_equity)
+            
+            if status['is_triggered']:
+                triggers += 1
+                reduced_risk_trades += 1
+                # If circuit breaker is active and trade is a loss, we saved 50%
+                if r < 0:
+                    saved_r += abs(r) * 0.5
+            
+            # Update equity (assuming 1% risk)
+            risk_amount = current_equity * 0.01 * status['risk_multiplier']
+            pnl = risk_amount * r
+            current_equity += pnl
+            
+            # Update circuit breaker
+            circuit_breaker.update(r, current_equity)
+        
+        # Final report
+        print(f"\n  📊 CIRCUIT BREAKER PERFORMANCE:")
+        print(f"     Times Triggered:        {triggers}")
+        print(f"     Trades at Reduced Risk: {reduced_risk_trades}")
+        print(f"     R Saved by Reduction:   {saved_r:.2f}R")
+        print(f"     Final Equity:           ${current_equity:,.2f}")
+        print(f"     Peak Equity:            ${circuit_breaker.peak_equity:,.2f}")
+        print(f"     Max DD from Peak:       {((circuit_breaker.peak_equity - min(current_equity, starting_equity)) / circuit_breaker.peak_equity * 100):.2f}%")
+        
+        # Compare with no circuit breaker
+        no_cb_equity = starting_equity
+        for r in r_values:
+            risk_amount = no_cb_equity * 0.01
+            pnl = risk_amount * r
+            no_cb_equity += pnl
+        
+        print(f"\n  📈 COMPARISON (vs No Circuit Breaker):")
+        print(f"     With CB:    ${current_equity:,.2f}")
+        print(f"     Without CB: ${no_cb_equity:,.2f}")
+        
+        if current_equity > no_cb_equity:
+            print(f"     Benefit:    +${current_equity - no_cb_equity:,.2f} ({((current_equity/no_cb_equity)-1)*100:.1f}%)")
+        else:
+            print(f"     Difference: -${no_cb_equity - current_equity:,.2f} ({((current_equity/no_cb_equity)-1)*100:.1f}%)")
+        
+        print("\n" + "-" * 70)
+        print("  💡 INTERPRETATION:")
+        if triggers > len(r_values) * 0.1:
+            print("     ⚠️  Circuit breaker triggered frequently (>10% of trades)")
+            print("        Consider reviewing strategy consistency")
+        else:
+            print("     ✅ Circuit breaker triggered appropriately")
+        
+        if saved_r > 5:
+            print(f"     ✅ Significant R saved ({saved_r:.1f}R) - CB is protecting capital")
+        
+        print("=" * 70)
+
 
 def main():
     """Main entry point for command-line usage"""
@@ -949,11 +1085,13 @@ def run_interactive_menu(analyzer: NOXAnalyzer):
         print("  5. Model Performance Comparison")
         print("  6. Denial Accuracy Report")
         print("  7. Advanced Quant Diagnostics")
+        print("  8. 🎲 Monte Carlo DD Stress Test")
+        print("  9. ⚡ VAPS & Circuit Breaker Analysis")
         print("  0. Exit")
         print("=" * 50)
         
         try:
-            choice = input("\n  Enter choice [0-7]: ").strip()
+            choice = input("\n  Enter choice [0-9]: ").strip()
         except (EOFError, KeyboardInterrupt):
             print("\n\n👋 Exiting...")
             break
@@ -975,8 +1113,12 @@ def run_interactive_menu(analyzer: NOXAnalyzer):
             analyzer.show_denial_accuracy_report()
         elif choice == "7":
             analyzer.show_advanced_quant_diagnostics()
+        elif choice == "8":
+            analyzer.run_monte_carlo_dd()
+        elif choice == "9":
+            analyzer.run_vaps_circuit_breaker_analysis()
         else:
-            print("  ❌ Invalid choice. Enter 0-7.")
+            print("  ❌ Invalid choice. Enter 0-9.")
 
 
 if __name__ == "__main__":

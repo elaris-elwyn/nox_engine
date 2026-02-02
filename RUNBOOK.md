@@ -1,9 +1,200 @@
-# 🚀 NOX ENGINE RUNBOOK
+# 🚀 NOX ENGINE RUNBOOK v3.1.6
 ### *The Complete Guide to Running Your Institutional Trading System*
 
 ---
 
 ## 📋 Recent Updates
+
+### v3.1.6 (February 2, 2026) - Hardened VAPS & Structural Lock Trailing
+
+**🔧 CRITICAL FIX: VAPS Formula Hardened**
+
+Fixed silent risk inflation that could oversize positions in dead markets.
+
+#### Old vs New Formula
+```
+❌ OLD: vol_scalar = target_vol / (atr / price)
+   Problem: Oversizes in dead markets (33% DD risk)
+
+✅ NEW: vol_scalar = target_atr_ratio / (atr / stop_distance)
+   Clamped to max=1.0 (NEVER upsizes)
+```
+
+#### Impact
+| Metric | Before | After |
+|--------|--------|-------|
+| Dead market sizing | 1.5x possible | Max 1.0x |
+| Hot market sizing | 0.5x | 0.5x |
+| Worst DD | ~33% | Target 10-15% |
+
+**🔒 ICT Structural Lock Trailing**
+
+New trailing system using structure that CAUSED expansion.
+
+| R Level | Stop Placement |
+|---------|----------------|
+| Entry | Liquidity sweep extreme |
+| +1R | Entry (BE) |
+| +2R | Displacement candle |
+| +3R | HL/LH structure |
+| +5R | FVG CE (50%) |
+
+#### Usage
+```python
+from replay.trailing_logic import StructuralLockManager, MarketState
+
+manager = StructuralLockManager()
+market_state = MarketState(
+    last_displacement={"low": 19500, "high": 19550},
+    last_structure={"hl": 19520},
+    active_fvg={"ce": 19540}
+)
+
+exit_price, reason, phase = manager.process(trade, high, low, market_state)
+```
+
+---
+
+### v3.1.5 (February 2, 2026) - Quantitative Risk Shell
+
+**⚡ VAPS + Equity Curve Circuit Breaker + FVG Structural Trail:**
+
+Professional-grade risk management tools inspired by quantitative trading desks.
+
+#### What It Solves
+- **VAPS**: Normalizes position size across different volatility regimes
+- **Circuit Breaker**: Auto-reduces risk during equity drawdowns
+- **FVG Trail**: ICT-specific trailing using FVG consequent encroachment
+- This is what prop firms actually use for risk management
+
+#### Menu Option
+```bash
+python run_analysis.py
+# Select option 9: VAPS & Circuit Breaker Analysis
+```
+
+#### Sample Output
+```
+⚡ VAPS & CIRCUIT BREAKER ANALYSIS
+────────────────────────────────────
+Current Volatility Regime: NORMAL
+Vol Scalar: 1.00x
+Circuit Breaker: INACTIVE
+
+📊 CB Historical Simulation:
+Triggers: 172
+R Saved: 43.2R
+Final Equity: $27,825
+```
+
+#### VAPS Formula
+```
+Contracts = (Equity × Risk%) / (StopDist × PointValue) × (TargetATR / CurrentATR)
+```
+
+#### Circuit Breaker Triggers
+| Condition | Threshold | Action |
+|-----------|-----------|--------|
+| Rolling WR | < 20% (5 trades) | -50% risk |
+| DD from Peak | > 3% | -50% risk |
+| Recovery | 2R+ win | Restore full risk |
+
+#### Volatility Regimes
+| Regime | ATR Ratio | Risk Scalar |
+|--------|-----------|-------------|
+| DEAD | <50% | 0.50 |
+| LOW | 50-80% | 0.75 |
+| NORMAL | 80-120% | 1.00 |
+| ELEVATED | 120-180% | 0.85 |
+| EXTREME | >180% | 0.60 |
+
+#### Files Added
+- `analysis/vaps_optimizer.py` - **NEW** VAPS + Circuit Breaker engine
+- `analysis/fvg_structural_trail.py` - **NEW** FVG structural trailing
+- `run_analysis.py` - Menu option 9 added
+
+---
+
+### v3.1.4 (February 2, 2026) - Monte Carlo DD Stress Testing
+
+**🎲 Monte Carlo Drawdown Stress Test:**
+
+Production-grade capital stress testing using R-multiple shuffle simulation.
+
+#### What It Solves
+- Answers: "How bad can drawdown get?"
+- Tests robustness against trade order randomness
+- Validates capital survival, not just expectancy
+- This is what prop firms & quant desks actually care about
+
+#### Menu Option
+```bash
+python run_analysis.py
+# Select option 8: Monte Carlo DD Stress Test
+```
+
+#### Sample Output
+```
+🎲 MONTE CARLO DRAWDOWN STRESS TEST
+────────────────────────────────────
+95th Percentile DD:  21.63%
+Worst Case DD:       37.01%
+Risk of Ruin:        0.00%
+Optimal Risk Level:  1.0%
+DD Stress Grade:     B ✅
+```
+
+#### Target Metrics
+| Metric | Target |
+|--------|--------|
+| 95% DD | < 25% |
+| Worst DD | < 40% |
+| Avg DD | < 15% |
+
+#### Files Added
+- `analysis/monte_carlo_dd.py` - **NEW** Monte Carlo simulation engine
+- `run_analysis.py` - Menu option 8 added
+
+---
+
+### v3.1.3 (January 27, 2026) - Strategy Guard & Context-Aware Model Selection
+
+**🔒 Strategy Protection System:**
+
+Professional-grade integrity verification to prevent strategy drift and AI-induced overfitting.
+
+#### Strategy Guard Features
+| Feature | Description |
+|---------|-------------|
+| **Hash Verification** | SHA-256 verification of 14 locked core strategy files |
+| **Performance Envelope** | Acceptable bounds: WR [30-45%], Denial Accuracy [65-80%] |
+| **Pre-Run Check** | Mandatory integrity check before any replay execution |
+| **Forbidden Operations** | Prevents ATR multiplier changes, lookback modifications, weight changes |
+
+#### Context-Aware Model Selection
+**Problem:** SILVER_BULLET model was never selected because 2024_MENTORSHIP checked first with simpler requirements.
+
+**Solution:** Time-window based model arbitration:
+- SILVER_BULLET only eligible in **10-11 AM NY** and **2-3 PM NY** windows
+- 2024_MENTORSHIP handles all signals outside these windows
+- No modification to model requirements or weights
+
+#### Files Added/Modified
+- `STRATEGY_LOCK.json` - **NEW** Strategy protection manifest
+- `core/strategy_guard.py` - **NEW** Hash verification system
+- `.strategy_hashes.json` - **NEW** Baseline hash manifest
+- `core/model_enforcer.py` - Context-aware model selection
+- `core/nox_engine.py` - Pass time context to model enforcer
+- `main.py` - Pre-run integrity check
+
+#### Latest Performance Results
+| Model | Trades | Win Rate | Avg R | Profit Factor |
+|-------|--------|----------|-------|---------------|
+| 2024_MENTORSHIP | 198 | 34.9% | 0.61 | 2.25 |
+| SILVER_BULLET | 51 | 42.1% | 0.30 | 1.70 |
+| **Overall** | **249** | **36.4%** | **0.55** | **2.15** |
+
+---
 
 ### v3.1.2 (January 27, 2026) - Asset Classification & Metric Accuracy
 

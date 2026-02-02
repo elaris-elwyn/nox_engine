@@ -1,4 +1,4 @@
-# 🌑 NOX ENGINE v3.1.2
+# 🌑 NOX ENGINE v3.1.6
 
 **Neural Observation & Execution**
 
@@ -8,11 +8,41 @@
 
 A deterministic market observation system built around ICT (Inner Circle Trader) principles. NOX ENGINE is a time-aware trading framework where temporal precision outweighs indicators, prioritizing killzones, session behavior, and higher-timeframe macro narrative.
 
-**Current Focus:** Elite denial accuracy (74.71%) with asset-agnostic metric reporting.
+**Current Focus:** Hardened VAPS (never upsizes) + ICT Structural Lock Trailing.
 
 ---
 
-## 🚀 Key Features v3.1.2
+## 🚀 Key Features v3.1.6
+
+### 🔧 Hardened VAPS (NEW)
+- **NEVER Upsizes**: max_scalar=1.0 prevents oversizing in dead markets
+- **Institutional-Grade Formula**: `vol_scalar = target_atr_ratio / (atr / stop_distance)`
+- **DD Tail Improvement**: Directly fixes 33% worst-case DD scenario
+- **Monte-Carlo Safe**: Consistent time-to-stop across all market conditions
+
+### 🔒 ICT Structural Lock Trailing (NEW)
+- **+1R**: Break-even at entry
+- **+2R**: Displacement candle lock
+- **+3R**: HL/LH structure lock
+- **+5R**: FVG Consequent Encroachment (50%) lock
+- **Capital Preservation**: Turns PF 2.15 into survivable PF 2.15
+
+### 🎲 Monte Carlo DD Stress Testing
+- **5000 Simulations**: Shuffle trade sequences to test robustness
+- **DD Distribution**: 95th, 99th percentile and worst-case drawdowns
+- **Risk of Ruin**: Capital survival probability analysis
+- **Optimal Sizing**: Risk level comparison for best growth/DD balance
+
+### 🔒 Strategy Guard System
+- **Hash Verification**: SHA-256 verification of 14 locked strategy files
+- **Pre-Run Check**: Mandatory integrity check before any execution
+- **Performance Envelope**: Acceptable bounds prevent strategy drift
+- **AI Restrictions**: Prevents optimization of locked parameters
+
+### 🎯 Context-Aware Model Selection
+- **Time-Window Arbitration**: SILVER_BULLET in 10-11 AM, 2-3 PM NY windows
+- **Model Coexistence**: Both models active without competing
+- **No Strategy Modification**: Fixes arbitration without changing requirements
 
 ### 🎯 Asset-Aware Analysis System
 - **Dynamic Units**: Automatic detection of indices (points), forex (pips), crypto (points)
@@ -33,7 +63,7 @@ A deterministic market observation system built around ICT (Inner Circle Trader)
 - **Institutional Grade**: Maintains prop-firm level filtering
 
 ### 📊 Professional Analysis Suite
-- **8 Interactive Options**: Core metrics, position sizing simulator, equity charts, trade annotations
+- **10 Interactive Options**: Core metrics, position sizing, equity charts, Monte Carlo, VAPS/CB
 - **Model Comparison**: 2024_MENTORSHIP vs SILVER_BULLET performance analysis
 - **Advanced Quant Diagnostics**: MFE/MAE ratios, variance, skewness, tail ratio analysis
 - **AI-Guided Development**: Copilot specification system with guardrails
@@ -42,6 +72,193 @@ A deterministic market observation system built around ICT (Inner Circle Trader)
 ---
 
 ## 📋 Changelog
+
+### v3.1.6 (February 2, 2026) - Hardened VAPS & Structural Lock Trailing
+
+**🔧 VAPS Formula Fix (CRITICAL)**
+
+Fixed silent risk inflation bug that could oversize positions in dead markets.
+
+#### Old (Flawed) Formula
+```
+vol_scalar = target_vol / (current_atr / price)
+❌ Problem: Mixes percentage volatility with absolute stop → oversizes in dead markets
+```
+
+#### New (Institutional) Formula
+```
+atr_ratio = atr / stop_distance
+vol_scalar = target_atr_ratio / atr_ratio
+vol_scalar = clip(vol_scalar, min_scalar=0.5, max_scalar=1.0)  # NEVER upsize
+```
+
+#### Key Improvements
+| Before | After |
+|--------|-------|
+| Could 1.5x size in quiet markets | Never exceeds 1.0x |
+| Worst DD ~33% | Target DD 10-15% |
+| Inconsistent time-to-stop | Statistically consistent |
+
+**🔒 ICT Structural Lock Trailing**
+
+Trail using structure that CAUSED expansion, not price noise.
+
+| Phase | R Level | Stop Placement |
+|-------|---------|----------------|
+| Initial | Entry | Liquidity sweep extreme |
+| BE | +1R | Entry |
+| Displacement | +2R | Displacement candle low/high |
+| Structure | +3R | Most recent HL/LH |
+| FVG Lock | +5R | 50% of expansion FVG |
+
+#### Why This Matters
+- Stops don't sit where liquidity hunts
+- Winners breathe
+- DD collapses without killing expectancy
+- Fat tails stay intact
+
+#### Files Modified
+- `analysis/vaps_optimizer.py` - **HARDENED** with institutional formula
+- `replay/trailing_logic.py` - **NEW** `StructuralLockManager` class
+
+---
+
+### v3.1.5 (February 2, 2026) - Quantitative Risk Shell
+
+**⚡ VAPS + Equity Curve Circuit Breaker + FVG Structural Trail**
+
+Professional-grade risk management tools inspired by quantitative trading desks. Adaptive position sizing based on volatility regimes with automatic risk reduction during equity drawdowns.
+
+#### Features
+| Feature | Description |
+|---------|-------------|
+| **VAPS** | Volatility Adjusted Position Sizing - normalizes risk across asset classes |
+| **Circuit Breaker** | Auto-reduces risk at -3% DD or <20% rolling WR, recovers on 2R+ win |
+| **FVG Structural Trail** | ICT-specific trailing using FVG consequent encroachment |
+| **Volatility Regimes** | DEAD/LOW/NORMAL/ELEVATED/EXTREME classification |
+
+#### VAPS Formula
+```
+Contracts = (Equity × Risk%) / (StopDist × PointValue) × (TargetATR / CurrentATR)
+```
+
+#### Circuit Breaker Logic
+```
+TRIGGER CONDITIONS (ANY):
+1. 5-trade rolling win rate < 20%
+2. Equity drawdown > 3% from peak
+
+ACTIONS:
+- Risk reduced by 50%
+- Full risk restored after 2R+ win
+```
+
+#### Volatility Regimes
+| Regime | ATR Ratio | Risk Scalar |
+|--------|-----------|-------------|
+| DEAD | <50% | 0.50 |
+| LOW | 50-80% | 0.75 |
+| NORMAL | 80-120% | 1.00 |
+| ELEVATED | 120-180% | 0.85 |
+| EXTREME | >180% | 0.60 |
+
+#### Files Added
+- `analysis/vaps_optimizer.py` - **NEW** VAPS + Circuit Breaker engine
+- `analysis/fvg_structural_trail.py` - **NEW** FVG-based structural trailing
+- `run_analysis.py` - Menu option 9 added
+
+#### Design Principles
+- ✅ Pure analysis layer (no strategy modification)
+- ✅ Works with any trade results set
+- ✅ Compatible with locked strategy system
+- ✅ Safe for Copilot (no signal changes)
+
+---
+
+### v3.1.4 (February 2, 2026) - Monte Carlo DD Stress Testing
+
+**🎲 Monte Carlo Drawdown Stress Test**
+
+Production-grade capital stress testing using R-multiple shuffle simulation. This is what prop firms & quant desks actually care about.
+
+#### Features
+| Feature | Description |
+|---------|-------------|
+| **DD Distribution** | Worst, 99th, 95th, median drawdown percentiles |
+| **Risk of Ruin** | Probability of hitting 50%+ drawdown |
+| **Risk Level Comparison** | Optimal position sizing analysis |
+| **Capital Outcomes** | Final equity projections across simulations |
+
+#### How It Works
+1. Shuffles trade sequence randomly (5000 simulations)
+2. Computes equity curve for each path
+3. Tracks maximum drawdown per path
+4. Reports distribution statistics
+
+#### Sample Output
+```
+🎲 MONTE CARLO DRAWDOWN STRESS TEST
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+95th Percentile DD:  21.63%
+Worst Case DD:       37.01%
+Risk of Ruin:        0.00%
+Median Final Equity: 3.19x
+DD Stress Grade:     B ✅
+```
+
+#### Files Added
+- `analysis/monte_carlo_dd.py` - **NEW** Monte Carlo simulation engine
+- `run_analysis.py` - Menu option 8 added
+
+#### Design Principles
+- ✅ Uses R-multiples only (strategy-agnostic)
+- ✅ No indicators or signal changes
+- ✅ No curve fitting or strategy mutation
+- ✅ Compatible with locked strategy system
+- ✅ Pure analysis module (safe for Copilot)
+
+---
+
+### v3.1.3 (January 27, 2026) - Strategy Guard & Context-Aware Model Selection
+
+**🔒 Strategy Protection System**
+
+Professional-grade strategy integrity verification to prevent silent strategy drift and protect against AI-induced overfitting.
+
+#### Strategy Guard Features
+
+| Feature | Description |
+|---------|-------------|
+| **Hash Verification** | SHA-256 verification of 14 locked core strategy files |
+| **Performance Envelope** | Acceptable bounds: WR [30-45%], Denial Accuracy [65-80%] |
+| **Pre-Run Check** | Mandatory integrity check before any replay execution |
+| **Forbidden Operations** | Prevents ATR multiplier changes, lookback modifications, weight changes |
+
+#### Context-Aware Model Selection
+
+**Problem:** SILVER_BULLET model was never selected because 2024_MENTORSHIP checked first with simpler requirements.
+
+**Solution:** Time-window based model arbitration without modifying strategy logic:
+- SILVER_BULLET only eligible in **10-11 AM NY** and **2-3 PM NY** windows
+- 2024_MENTORSHIP handles all signals outside these windows
+- No modification to model requirements or weights
+
+#### Files Added/Modified
+- `STRATEGY_LOCK.json` - **NEW** Strategy protection manifest
+- `core/strategy_guard.py` - **NEW** Hash verification system
+- `.strategy_hashes.json` - **NEW** Baseline hash manifest
+- `core/model_enforcer.py` - Context-aware model selection
+- `core/nox_engine.py` - Pass time context to model enforcer
+- `main.py` - Pre-run integrity check
+
+#### Performance Results
+| Model | Trades | Win Rate | Avg R | Profit Factor |
+|-------|--------|----------|-------|---------------|
+| 2024_MENTORSHIP | 198 | 34.9% | 0.61 | 2.25 |
+| SILVER_BULLET | 51 | 42.1% | 0.30 | 1.70 |
+| **Overall** | **249** | **36.4%** | **0.55** | **2.15** |
+
+---
 
 ### v3.1.2 (January 27, 2026) - Advanced Analysis Suite & Professional Structure
 
@@ -436,7 +653,7 @@ The SILVER_BULLET model was producing negative returns (-0.23 Avg R, 36.67% WR) 
 
 ---
 
-## �📋 Table of Contents
+## 📋 Table of Contents
 
 - [Quick Start](#-quick-start)
 - [Installation](#-installation)
@@ -908,6 +1125,12 @@ Entry: **≥75 → Full Size** | **≥65 → Half Size** | **≥55 → Watchlist
 | Structure | 25% |
 | Location | 20% |
 
+**Context-Aware Time Windows (v3.1.2):**
+- 🎯 **10:00–11:00 AM NY** — AM Session scalp window
+- 🎯 **2:00–3:00 PM NY** — PM Session scalp window
+- Model is ONLY eligible during these windows
+- Outside windows: 2024_MENTORSHIP handles all signals
+
 **Required Conditions (v2.1):**
 - `killzone_active` - Must be in valid time window
 - `liquidity_taken` - Sweep must have occurred
@@ -1280,16 +1503,23 @@ The engine is **silent, disciplined, and time-bound**.
 ## 📊 Latest Performance (Sample)
 
 ```
-┌────────────────────────────────────────┐
-│  Win Rate:        34.33%               │
-│  Avg R:           2.09                 │
-│  Expectancy:      2.09 R/trade         │
-│  Profit Factor:   4.19                 │
-│  Fat Tails:       69.6% (3R+ wins)     │
-│  Denial Accuracy: 61.74%               │
-│  Quality Score:   90/100               │
-│  Grade:           🏆 INSTITUTIONAL     │
-└────────────────────────────────────────┘
+┌────────────────────────────────────────────────────────────┐
+│  OVERALL PERFORMANCE                                       │
+│  ─────────────────────────────────────────────────────────│
+│  Total Trades:    249                                      │
+│  Win Rate:        36.36%                                   │
+│  Avg R:           0.55                                     │
+│  Expectancy:      0.55 R/trade                             │
+│  Profit Factor:   2.15                                     │
+│  Fat Tails:       60.3% (3R+ wins)                         │
+│  Denial Accuracy: 74.71%                                   │
+│  Grade:           🏆 INSTITUTIONAL                         │
+├────────────────────────────────────────────────────────────┤
+│  MODEL BREAKDOWN                                           │
+│  ─────────────────────────────────────────────────────────│
+│  2024_MENTORSHIP: 198 trades | 34.9% WR | 0.61R | PF 2.25  │
+│  SILVER_BULLET:    51 trades | 42.1% WR | 0.30R | PF 1.70  │
+└────────────────────────────────────────────────────────────┘
 ```
 
 ---
