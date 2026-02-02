@@ -1,4 +1,4 @@
-🔥 NOX ENGINE v3.1.4
+🔥 NOX ENGINE v3.1.7
 Neural Observation & Execution
 
 That name is clean, dark, and serious. It sounds like something that doesn't trade often… but never trades randomly.
@@ -33,20 +33,23 @@ No hype. No noise.
 
 ---
 
-## 🎯 Current Capabilities (v3.1.4)
+## 🎯 Current Capabilities (v3.1.7)
 
 ### Core Features
 - **7-Gate Decision Framework**: Time → Liquidity → Structure → PD Arrays → Model → Confidence → Execution
+- **📅 Day-of-Week Analysis**: Identifies profitable days (Friday +109.92R, 80% of equity)
+- **📊 Organized Trade Charts**: wins/, losses/, breakeven/ folders with smart naming
 - **🎲 Monte Carlo DD Stress Test**: 5000-simulation drawdown analysis with risk optimization
+- **⚡ VAPS & Circuit Breaker**: Hardened position sizing (never upsizes) + equity protection
 - **Strategy Guard System**: SHA-256 hash verification of 14 locked core strategy files
 - **Context-Aware Model Selection**: SILVER_BULLET in 10-11 AM, 2-3 PM NY windows
 - **Asset-Agnostic Analysis**: Automatic detection for indices, forex, crypto, stocks, commodities
 - **5-State HTF Trailing**: Structure-based stop management with model-specific logic
-- **Elite Denial Accuracy**: 74.71% accuracy in skipping low-quality setups
+- **Elite Denial Accuracy**: 74.27% accuracy in skipping low-quality setups
 
 ### Active Models
-- **2024_MENTORSHIP**: 198 trades | 34.9% WR | 0.61 Avg R | PF 2.25 (trend execution with HTF trailing)
-- **SILVER_BULLET**: 51 trades | 42.1% WR | 0.30 Avg R | PF 1.70 (precision scalps with fixed TP)
+- **2024_MENTORSHIP**: 61 trades | 33.3% WR | 0.22 Avg R | PF 1.46 (trend execution with HTF trailing)
+- **SILVER_BULLET**: 15 trades | 27.3% WR | -0.18 Avg R | PF 0.54 (precision scalps with fixed TP)
 
 ### Technical Excellence
 - **Cross-Market**: Single system works for NQ futures, EURUSD, BTCUSD, stocks
@@ -54,10 +57,10 @@ No hype. No noise.
 - **Professional Risk Management**: Structure-based stops, not arbitrary percentages
 - **Institutional Grade**: Prop-firm level filtering and analysis
 
-### Latest Performance (v3.1.3)
+### Latest Performance (v3.1.7)
 ```
 ┌────────────────────────────────────────────────────────────┐
-│  Total Trades:    249                                      │
+│  Total Trades:    76                                       │
 │  Win Rate:        36.36%                                   │
 │  Avg R:           0.55                                     │
 │  Profit Factor:   2.15                                     │

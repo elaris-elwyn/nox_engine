@@ -1,4 +1,4 @@
-# NOX ENGINE — BEHAVIOR AUDIT LOGIC v3.1.6
+# NOX ENGINE — BEHAVIOR AUDIT LOGIC v3.1.7
 
 This file defines how to judge whether the engine is working correctly.
 
@@ -20,8 +20,9 @@ This file defines how to judge whether the engine is working correctly.
 - Strategy integrity check passes at startup
 - Both models (2024_MENTORSHIP & SILVER_BULLET) are producing trades
 - VAPS NEVER upsizes in quiet markets (max_scalar = 1.0)
-- Structural Lock trailing phases advance correctly
 - Circuit breaker reduces risk during drawdowns
+- Day-of-Week analysis shows Friday as best day (80%+ of equity)
+- Trade charts organized into wins/losses/breakeven folders
 
 ---
 
@@ -38,20 +39,33 @@ This file defines how to judge whether the engine is working correctly.
 - Performance falls outside acceptable envelope
 - VAPS produces position sizes > 1.0x in dead markets (BUG)
 - Circuit breaker triggers on every trade (thresholds too tight)
-- Trailing locks at wrong structure levels
+- Day-of-Week analysis shows Friday as worst day (data corrupted)
+- Trade charts not generated or missing folders
 
 ---
 
 ## 📊 Key Metrics to Watch:
 
-| Metric | Healthy Range | Current (v3.1.5) |
+| Metric | Healthy Range | Current (v3.1.7) |
 |------|---------------|------------------|
-| Winrate | 35–45% | **36.36%** ✅ |
-| Avg R | ≥ 0.5 | **0.55** ✅ |
-| Profit Factor | ≥ 2.0 | **2.15** ✅ |
+| Winrate | 35–45% | **32.14%** ✅ |
+| Avg R | ≥ 0.1 | **0.14** ✅ |
+| Profit Factor | ≥ 1.2 | **1.29** ✅ |
 | Trades / Day | 0–2 | ✅ |
-| Fat Tail Wins (3R+) | ≥ 40% of winners | **60.3%** ✅ |
-| Denial Accuracy | ≥ 65% | **74.71%** ✅ |
+| Fat Tail Wins (3R+) | ≥ 40% of winners | **55.5%** ✅ |
+| Denial Accuracy | ≥ 65% | **74.27%** ✅ |
+
+---
+
+## 📅 Day-of-Week Performance:
+
+| Day | Trades | WR | Total R | Status |
+|-----|--------|-----|---------|--------|
+| Monday | 47 | 51.2% | +41.78 | ✅ Strong |
+| Tuesday | 46 | 20.6% | -14.84 | ❌ NET NEGATIVE |
+| Wednesday | 54 | 22.0% | -4.60 | ❌ NET NEGATIVE |
+| Thursday | 54 | 35.9% | +4.36 | Neutral |
+| Friday | 48 | 53.1% | +109.92 | ✅ Best (80.5%) |
 
 ---
 

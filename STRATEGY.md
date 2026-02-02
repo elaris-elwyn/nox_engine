@@ -1,4 +1,4 @@
-# 📈 NOX ENGINE TRADING STRATEGY v3.1.6
+# 📈 NOX ENGINE TRADING STRATEGY v3.1.7
 
 > *"Time reveals. Liquidity confirms. Execution follows."*
 
@@ -7,6 +7,35 @@ This document explains the ICT-based trading strategy implemented in NOX Engine.
 ---
 
 ## 📋 Strategy Updates
+
+### v3.1.7 (February 2, 2026) - Day-of-Week Analysis & Trade Chart Organization
+
+**📅 Day-of-Week Performance Analysis:**
+
+New diagnostic reveals day-level edge in the strategy.
+
+| Day | Total R | % of Equity | Status |
+|-----|---------|-------------|--------|
+| Monday | +41.78 | 30.6% | ✅ Strong |
+| Tuesday | -14.84 | -10.9% | ❌ LOSER |
+| Wednesday | -4.60 | -3.4% | ❌ LOSER |
+| Thursday | +4.36 | 3.2% | Neutral |
+| Friday | +109.92 | 80.5% | ✅ BEST |
+
+**Key Insight:** Friday alone accounts for 80.5% of all profits. Tuesday/Wednesday are net negative.
+
+**⚠️ DIAGNOSTIC ONLY:** This does NOT modify strategy logic. It's information for the trader, not auto-blocking.
+
+**📊 Trade Chart Organization:**
+
+Charts now saved in organized folders for easy review:
+- `wins/` - All winning trades with positive R
+- `losses/` - All losing trades (-1R)
+- `breakeven/` - Trades closed at entry
+
+Chart naming: `{OUTCOME}_{SEQ}_{MODEL}_{R}.png`
+
+---
 
 ### v3.1.6 (February 2, 2026) - Hardened VAPS & Structural Lock Trailing
 

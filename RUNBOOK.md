@@ -1,9 +1,49 @@
-# 🚀 NOX ENGINE RUNBOOK v3.1.6
+# 🚀 NOX ENGINE RUNBOOK v3.1.7
 ### *The Complete Guide to Running Your Institutional Trading System*
 
 ---
 
 ## 📋 Recent Updates
+
+### v3.1.7 (February 2, 2026) - Day-of-Week Analysis & Trade Chart Organization
+
+**📅 Day-of-Week Performance Analysis (Menu Option 10)**
+
+New diagnostic to identify which days make money.
+
+```bash
+python run_analysis.py
+# Select option 10: Day-of-Week Performance Analysis
+```
+
+#### Sample Output
+```
+📅 DAY-OF-WEEK PERFORMANCE ANALYSIS
+────────────────────────────────────
+Day           Trades    WR     Avg R   Total R     PF
+Monday            47  51.2%    0.89    +41.78    3.1  ✅ Strong
+Tuesday           46  20.6%   -0.32   -14.84    0.5  ❌ NET NEGATIVE
+Wednesday         54  22.0%   -0.09    -4.60    0.9  ❌ NET NEGATIVE
+Thursday          54  35.9%   +0.08    +4.36    1.2  Neutral
+Friday            48  53.1%   +2.29  +109.92    8.3  ✅ Best (80.5%)
+```
+
+**📊 Trade Charts Now Organized by Outcome**
+
+```
+analysis_results/trade_charts/
+├── wins/       # 18 charts: WIN_001_MODEL_+X.XR.png
+├── losses/     # 38 charts: LOSS_001_MODEL_-1.0R.png
+└── breakeven/  # 20 charts: BE_001_MODEL_+0.0R.png
+```
+
+#### Chart Features
+- **Dynamic Timeframe**: 15 candles before entry + 30% after exit
+- **Auto Y-Axis**: Entry, SL, TP(2R), Exit all visible with padding
+- **Vertical Lines**: Entry (blue) and Exit (outcome-colored)
+- **Info Box**: Model, Structure, PD Array, R-multiples, Exit reason
+
+---
 
 ### v3.1.6 (February 2, 2026) - Hardened VAPS & Structural Lock Trailing
 

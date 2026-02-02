@@ -1,0 +1,57 @@
+# Python
+__pycache__/
+*.py[cod]
+*$py.class
+*.so
+.Python
+build/
+develop-eggs/
+dist/
+downloads/
+eggs/
+.eggs/
+lib/
+lib64/
+parts/
+sdist/
+var/
+wheels/
+*.egg-info/
+.installed.cfg
+*.egg
+
+# Virtual environments
+.venv/
+venv/
+ENV/
+env/
+
+# IDE
+.idea/
+.vscode/
+*.swp
+*.swo
+*~
+
+# OS
+.DS_Store
+Thumbs.db
+
+# Analysis outputs (regenerated on run)
+analysis_results/
+*.png
+*.html
+
+# Logs (contain trade data)
+nox_log.json
+test_results.json
+
+# Jupyter
+.ipynb_checkpoints/
+
+# Local configs (may contain sensitive data)
+*.local.json
+.env
+
+# Keep strategy hashes but not personal configs
+# .strategy_hashes.json  # Uncomment if you want to exclude

@@ -1,12 +1,15 @@
-## 🔒 STRATEGY PROTECTION GUIDE - NOX ENGINE v3.1.5
+## 🔒 STRATEGY PROTECTION GUIDE - NOX ENGINE v3.1.7
 
 > **STATUS: IMPLEMENTED** ✅
 > 
 > The Strategy Guard system described below has been fully implemented in v3.1.3.
 > See `STRATEGY_LOCK.json`, `core/strategy_guard.py`, and `.strategy_hashes.json`.
 >
-> **v3.1.5 UPDATE:** Analysis modules (`analysis/vaps_optimizer.py`, `analysis/fvg_structural_trail.py`, 
-> `analysis/monte_carlo_dd.py`) are intentionally NOT locked as they don't affect strategy logic.
+> **v3.1.7 UPDATE:** Analysis modules are intentionally NOT locked as they don't affect strategy logic:
+> - `analysis/vaps_optimizer.py` - VAPS & Circuit Breaker
+> - `analysis/fvg_structural_trail.py` - FVG trailing analysis
+> - `analysis/monte_carlo_dd.py` - Monte Carlo stress testing
+> - `analysis/day_of_week_analysis.py` - Day-of-Week performance (NEW)
 
 ---
 There are 3 practical layers you can combine. I’ll give you the clean, professional way used in real quant/dev teams.

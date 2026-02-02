@@ -20,6 +20,7 @@ import numpy as np  # type: ignore
 from typing import Dict, List, Optional, Any
 from datetime import datetime
 import warnings
+from matplotlib.lines import Line2D  # type: ignore
 
 # Try to import visualization libraries
 try:
@@ -490,6 +491,38 @@ def generate_trade_chart(
     Returns:
         Save path if saved, None otherwise
     """
+    # Redirect to v2 for backward compatibility
+    return generate_trade_chart_v2(candles, trade_result, decision_snapshot, save_path, show, figsize)
+
+
+def generate_trade_chart_v2(
+    candles: List[Dict],
+    trade_result: Any,
+    decision_snapshot: Dict[str, Any],
+    save_path: Optional[str] = None,
+    show: bool = True,
+    figsize: tuple = (18, 10)
+) -> Optional[str]:
+    """
+    Generate TradingView-style chart for a single trade with PERFECT timeframe coverage.
+    
+    IMPROVED v2:
+    - Dynamically calculates timeframe to show Entry, SL, TP, and Exit
+    - Adds padding for visual clarity
+    - Shows context before entry and after exit
+    - Y-axis covers all price levels with proper margins
+    
+    Args:
+        candles: List of OHLC candle dictionaries
+        trade_result: TradeResult object with trade details
+        decision_snapshot: Original decision snapshot with PD array/structure info
+        save_path: Path to save image
+        show: Whether to display the plot
+        figsize: Figure size tuple
+    
+    Returns:
+        Save path if saved, None otherwise
+    """
     if not _check_dependencies():
         return None
     
@@ -502,7 +535,9 @@ def generate_trade_chart(
     outcome = trade_result.outcome
     model = trade_result.model
     actual_r = trade_result.actual_r
+    max_r = getattr(trade_result, 'max_r', actual_r)
     exit_reason = trade_result.exit_reason
+    candles_held = trade_result.candles_held
     
     # Extract PD array info from decision snapshot
     pd_array_info = decision_snapshot.get("pd_array", {})
@@ -513,116 +548,262 @@ def generate_trade_chart(
     structure_info = decision_snapshot.get("structure", {})
     structure_event = structure_info.get("event", "unknown")
     
-    # Prepare dataframe (show context around trade)
-    df = _prepare_dataframe(candles, entry_idx, 60)  # 60 candles context
-    
-    if df.empty:
-        print("⚠️  No data to plot")
-        return None
-    
-    # Create addplots list
-    addplots = []
-    
-    # 1. Entry marker
-    entry_markers = [np.nan] * len(df)
-    if len(entry_markers) > 5:
-        entry_markers[5] = entry_price  # Entry at candle 5 (after some context)
-    addplots.append(
-        mpf.make_addplot(entry_markers, type='scatter', markersize=200, 
-                        marker='^' if direction == "bullish" else 'v',
-                        color='green', label='Entry')
-    )
-    
-    # 2. Exit marker
-    exit_markers = [np.nan] * len(df)
-    exit_candle_idx = entry_idx + trade_result.candles_held
-    if exit_candle_idx < len(candles) and exit_candle_idx >= entry_idx:
-        relative_exit_idx = exit_candle_idx - (entry_idx - 5)  # Adjust for context
-        if 0 <= relative_exit_idx < len(exit_markers):
-            exit_markers[relative_exit_idx] = exit_price
-    addplots.append(
-        mpf.make_addplot(exit_markers, type='scatter', markersize=200,
-                        marker='v' if direction == "bullish" else '^',
-                        color='red', label='Exit')
-    )
-    
-    # 3. SL line
-    sl_line = [sl_price] * len(df)
-    addplots.append(
-        mpf.make_addplot(sl_line, color='red', linestyle='--', width=1.5, label='Stop Loss')
-    )
-    
-    # 4. TP line (estimated 2R target)
+    # Calculate TP based on 2R minimum
     risk = abs(entry_price - sl_price)
     if direction == "bullish":
         tp_price = entry_price + (2 * risk)
     else:
         tp_price = entry_price - (2 * risk)
+    
+    # =========================================================================
+    # DYNAMIC TIMEFRAME CALCULATION
+    # Goal: Show Entry, SL, TP, Exit with proper context
+    # =========================================================================
+    
+    # Context before entry (10-20 candles to see setup)
+    context_before = 15
+    
+    # Context after exit (show what happened after)
+    context_after = max(10, int(candles_held * 0.3))
+    
+    # Calculate start and end indices
+    start_idx = max(0, entry_idx - context_before)
+    exit_idx = entry_idx + candles_held
+    end_idx = min(len(candles), exit_idx + context_after)
+    
+    # Ensure we have at least 30 candles for readability
+    min_candles = 30
+    if (end_idx - start_idx) < min_candles:
+        # Extend end if possible
+        end_idx = min(len(candles), start_idx + min_candles)
+        # If still not enough, extend start
+        if (end_idx - start_idx) < min_candles:
+            start_idx = max(0, end_idx - min_candles)
+    
+    # Slice candles
+    slice_candles = candles[start_idx:end_idx]
+    
+    if len(slice_candles) < 5:
+        print("⚠️  Not enough candles to plot")
+        return None
+    
+    # Prepare DataFrame
+    df = pd.DataFrame(slice_candles)
+    
+    # Handle timestamp
+    if "timestamp" in df.columns:
+        df["timestamp"] = pd.to_datetime(df["timestamp"])
+        df = df.set_index("timestamp")
+    
+    # Rename for mplfinance
+    df = df.rename(columns={
+        "open": "Open",
+        "high": "High",
+        "low": "Low",
+        "close": "Close",
+        "volume": "Volume"
+    })
+    
+    # =========================================================================
+    # CALCULATE Y-AXIS RANGE TO COVER SL, ENTRY, TP, EXIT
+    # =========================================================================
+    
+    # Find all price levels that must be visible
+    price_levels = [entry_price, sl_price, tp_price, exit_price]
+    
+    # Also consider the actual price range in our candle slice
+    candle_high = df["High"].max()
+    candle_low = df["Low"].min()
+    
+    # Y-axis must cover: SL, Entry, TP, Exit, and actual price range
+    y_min = min(min(price_levels), candle_low)
+    y_max = max(max(price_levels), candle_high)
+    
+    # Add 5% padding for visual clarity
+    y_range = y_max - y_min
+    y_padding = y_range * 0.08
+    y_min -= y_padding
+    y_max += y_padding
+    
+    # =========================================================================
+    # CREATE ADDPLOTS
+    # =========================================================================
+    
+    addplots = []
+    
+    # Calculate relative indices
+    entry_rel_idx = entry_idx - start_idx
+    exit_rel_idx = exit_idx - start_idx
+    
+    # 1. Entry marker
+    entry_markers = [np.nan] * len(df)
+    if 0 <= entry_rel_idx < len(entry_markers):
+        entry_markers[entry_rel_idx] = entry_price
+    addplots.append(
+        mpf.make_addplot(entry_markers, type='scatter', markersize=250, 
+                        marker='^' if direction == "bullish" else 'v',
+                        color='#2196F3', label='Entry')
+    )
+    
+    # 2. Exit marker
+    exit_markers = [np.nan] * len(df)
+    if 0 <= exit_rel_idx < len(exit_markers):
+        exit_markers[exit_rel_idx] = exit_price
+    
+    exit_color = '#00C853' if actual_r > 0 else ('#FF1744' if actual_r < 0 else '#FFC107')
+    addplots.append(
+        mpf.make_addplot(exit_markers, type='scatter', markersize=250,
+                        marker='x',
+                        color=exit_color, label='Exit')
+    )
+    
+    # 3. SL line (red dashed)
+    sl_line = [sl_price] * len(df)
+    addplots.append(
+        mpf.make_addplot(sl_line, color='#FF1744', linestyle='--', width=2, label='Stop Loss')
+    )
+    
+    # 4. TP line (green dashed) 
     tp_line = [tp_price] * len(df)
     addplots.append(
-        mpf.make_addplot(tp_line, color='green', linestyle='--', width=1.5, label='TP (2R)')
+        mpf.make_addplot(tp_line, color='#00C853', linestyle='--', width=2, label='TP (2R)')
     )
     
-    # Create figure
-    fig, ax = plt.subplots(figsize=figsize)
+    # 5. Entry price line (blue dotted)
+    entry_line = [entry_price] * len(df)
+    addplots.append(
+        mpf.make_addplot(entry_line, color='#2196F3', linestyle=':', width=1, label='Entry Level')
+    )
     
-    # Plot candlesticks
-    mpf.plot(
+    # =========================================================================
+    # CUSTOM STYLE
+    # =========================================================================
+    
+    mc = mpf.make_marketcolors(
+        up='#00C853', down='#FF1744',
+        edge='inherit',
+        wick={'up': '#00C853', 'down': '#FF1744'},
+        volume='in'
+    )
+    style = mpf.make_mpf_style(
+        marketcolors=mc,
+        gridstyle='-',
+        gridcolor='#E8E8E8',
+        figcolor='white',
+        facecolor='white',
+        y_on_right=True
+    )
+    
+    # =========================================================================
+    # CREATE TITLE
+    # =========================================================================
+    
+    # Outcome badge (using ASCII to avoid font issues)
+    outcome_badge = {
+        "WIN": "[WIN]",
+        "LOSS": "[LOSS]", 
+        "BE": "[BE]",
+        "INVALID": "[INVALID]"
+    }.get(outcome, outcome)
+    
+    # Color-coded outcome for visual clarity
+    outcome_color = {
+        "WIN": "#00C853",  # Green
+        "LOSS": "#FF1744",  # Red
+        "BE": "#FFC107",  # Yellow
+        "INVALID": "#9E9E9E"  # Grey
+    }.get(outcome, "black")
+    
+    title = (
+        f"{model} | {direction.upper()} | {outcome_badge} | {actual_r:+.2f}R\n"
+        f"Entry: {entry_price:.2f} | SL: {sl_price:.2f} | TP(2R): {tp_price:.2f} | Exit: {exit_price:.2f}"
+    )
+    
+    # =========================================================================
+    # PLOT
+    # =========================================================================
+    
+    fig, axes = mpf.plot(
         df,
         type='candle',
-        style='charles',
+        style=style,
         addplot=addplots,
-        ax=ax,
-        volume=False,
-        warn_too_much_data=1000
+        title=title,
+        ylabel='Price',
+        figsize=figsize,
+        returnfig=True,
+        tight_layout=True,
+        ylim=(y_min, y_max),  # Force Y-axis to cover all levels
+        warn_too_much_data=2000
     )
     
-    # 5. PD Array zone (rectangle) - if active
-    if pd_array_active:
-        # Find PD array boundaries from decision snapshot
-        # This is simplified - in reality you'd need to extract from pd_array_info
-        pd_low = entry_price * 0.995  # Approximate
-        pd_high = entry_price * 1.005  # Approximate
-        ax.axhspan(pd_low, pd_high, color="orange", alpha=0.2, label="PD Array")
+    ax = axes[0]
     
-    # 6. Market Structure annotation
-    if structure_event and structure_event != "unknown":
-        # Annotate at entry
-        ax.annotate(
-            f"Structure: {structure_event}",
-            xy=(df.index[5], entry_price),
-            xytext=(10, 30), textcoords='offset points',
-            fontsize=10, color='blue', fontweight='bold',
-            arrowprops=dict(arrowstyle='->', color='blue', lw=1),
-            bbox=dict(boxstyle='round,pad=0.3', facecolor='white', alpha=0.8)
-        )
+    # =========================================================================
+    # ADD ANNOTATIONS
+    # =========================================================================
     
-    # 7. Reason text (top left)
-    reason_text = f"""Model: {model}
-Bias: {direction}
-Structure: {structure_event}
-PD: {pd_array_type}
-RR: {actual_r:.2f}
-Exit: {exit_reason}"""
+    # Reason text box (top left)
+    reason_text = (
+        f"Model: {model}\n"
+        f"Bias: {direction}\n"
+        f"Structure: {structure_event}\n"
+        f"PD Array: {pd_array_type}\n"
+        f"───────────\n"
+        f"Entry: {entry_price:.2f}\n"
+        f"SL: {sl_price:.2f}\n"
+        f"TP(2R): {tp_price:.2f}\n"
+        f"Exit: {exit_price:.2f}\n"
+        f"───────────\n"
+        f"Max R: {max_r:.2f}\n"
+        f"Actual R: {actual_r:+.2f}\n"
+        f"Candles: {candles_held}\n"
+        f"Exit: {exit_reason}"
+    )
     
-    ax.text(0.01, 0.99, reason_text,
+    ax.text(0.01, 0.98, reason_text,
             transform=ax.transAxes,
             verticalalignment='top',
-            fontsize=10, fontfamily='monospace',
-            bbox=dict(boxstyle="round", facecolor='wheat', alpha=0.8))
+            fontsize=9, fontfamily='monospace',
+            bbox=dict(boxstyle="round,pad=0.5", facecolor='white', 
+                     edgecolor='gray', alpha=0.95))
     
-    # Title
-    title = f"{model} | {direction.upper()} | {outcome} | {actual_r:.2f}R"
-    ax.set_title(title, fontsize=14, fontweight='bold')
+    # Add vertical line at entry
+    if 0 <= entry_rel_idx < len(df):
+        ax.axvline(x=entry_rel_idx, color='#2196F3', linestyle=':', alpha=0.5, linewidth=1)
     
-    # Legend
-    ax.legend(loc='upper right', fontsize=9)
+    # Add vertical line at exit
+    if 0 <= exit_rel_idx < len(df):
+        ax.axvline(x=exit_rel_idx, color=exit_color, linestyle=':', alpha=0.5, linewidth=1)
     
-    # Save
+    # PD Array zone (shaded rectangle) - if active
+    if pd_array_active and pd_array_type != "unknown":
+        # Approximate PD array zone around entry
+        pd_range = risk * 0.5
+        pd_low = entry_price - pd_range
+        pd_high = entry_price + pd_range
+        ax.axhspan(pd_low, pd_high, color="orange", alpha=0.15, label="PD Array Zone")
+    
+    # Legend (bottom right)
+    legend_elements = [
+        Line2D([0], [0], marker='^' if direction == "bullish" else 'v', color='w',
+               markerfacecolor='#2196F3', markersize=12, label=f'Entry: {entry_price:.2f}'),
+        Line2D([0], [0], marker='x', color='w',
+               markerfacecolor=exit_color, markeredgecolor=exit_color, markersize=12, 
+               label=f'Exit: {exit_price:.2f}'),
+        Line2D([0], [0], color='#FF1744', linestyle='--', linewidth=2, label=f'SL: {sl_price:.2f}'),
+        Line2D([0], [0], color='#00C853', linestyle='--', linewidth=2, label=f'TP(2R): {tp_price:.2f}'),
+    ]
+    ax.legend(handles=legend_elements, loc='lower right', fontsize=9, 
+             framealpha=0.95, fancybox=True)
+    
+    # =========================================================================
+    # SAVE
+    # =========================================================================
+    
     if save_path:
         fig.savefig(save_path, dpi=150, bbox_inches='tight',
                     facecolor='white', edgecolor='none')
-        print(f"📸 Trade chart saved: {save_path}")
     
     if show:
         plt.show()

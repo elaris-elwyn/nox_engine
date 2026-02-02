@@ -72,7 +72,7 @@ def main():
     
     # Date Range - Using Polygon for extended history
     START_DATE = "2025-01-01"   # Format: "YYYY-MM-DD"
-    END_DATE = "2025-03-31"     # Format: "YYYY-MM-DD"
+    END_DATE = "2026-01-01"     # Format: "YYYY-MM-DD"
     
     # VENOM Model: Opening Range Duration (minutes)
     RANGE_MINUTES = 90    # 90 = first 90 minutes (9:30-11:00 AM ET)

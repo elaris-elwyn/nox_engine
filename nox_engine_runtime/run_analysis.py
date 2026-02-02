@@ -50,6 +50,7 @@ from analysis.model_performance import ModelPerformanceAnalyzer, analyze_and_pri
 from analysis.denial_accuracy import DenialAccuracyEvaluator
 from analysis.monte_carlo_dd import MonteCarloDD, run_monte_carlo_analysis
 from analysis.vaps_optimizer import VAPSOptimizer, EquityCurveCircuitBreaker, VolatilityRegime
+from analysis.day_of_week_analysis import analyze_day_of_week, print_day_of_week_report
 
 # Visualization imports (optional - may not be installed)
 VISUALS_AVAILABLE = False
@@ -532,20 +533,40 @@ class NOXAnalyzer:
         print(f"✅ Generated clean equity curve in {output_dir}/")
     
     def generate_trade_charts(self, output_dir: str = "analysis_results"):
-        """Generate TradingView-style charts for each trade with full annotations"""
+        """Generate TradingView-style charts for each trade with full annotations.
+        
+        Organizes charts into separate folders:
+        - wins/     - All winning trades
+        - losses/   - All losing trades  
+        - breakeven/ - All breakeven trades
+        """
         if not VISUALS_AVAILABLE:
             print("❌ Visualization module not available. Install dependencies:")
             print("   pip install matplotlib mplfinance openpyxl pandas")
             return
         
-        from visuals.replay_chart import generate_trade_chart
+        from visuals.replay_chart import generate_trade_chart_v2
         
-        output_path = Path(output_dir) / "trade_charts"
-        output_path.mkdir(parents=True, exist_ok=True)
+        base_path = Path(output_dir) / "trade_charts"
         
-        print(f"\n📊 Generating annotated trade charts in {output_path}/...")
+        # Create separate folders for wins, losses, breakeven
+        wins_path = base_path / "wins"
+        losses_path = base_path / "losses"
+        be_path = base_path / "breakeven"
         
-        chart_count = 0
+        wins_path.mkdir(parents=True, exist_ok=True)
+        losses_path.mkdir(parents=True, exist_ok=True)
+        be_path.mkdir(parents=True, exist_ok=True)
+        
+        print(f"\n📊 Generating annotated trade charts...")
+        print(f"   📁 Wins:      {wins_path}/")
+        print(f"   📁 Losses:    {losses_path}/")
+        print(f"   📁 Breakeven: {be_path}/")
+        
+        win_count = 0
+        loss_count = 0
+        be_count = 0
+        
         for i, trade in enumerate(self.allowed_results):
             try:
                 # Find the original decision snapshot for this trade
@@ -557,22 +578,40 @@ class NOXAnalyzer:
                         break
                 
                 if decision_snapshot:
-                    save_file = str(output_path / f"trade_{i+1:03d}_{trade.model}_{trade.outcome}_{trade.actual_r:.1f}R.png")
-                    generate_trade_chart(
+                    # Determine outcome folder
+                    if trade.actual_r > 0:
+                        folder = wins_path
+                        win_count += 1
+                        prefix = f"WIN_{win_count:03d}"
+                    elif trade.actual_r < 0:
+                        folder = losses_path
+                        loss_count += 1
+                        prefix = f"LOSS_{loss_count:03d}"
+                    else:
+                        folder = be_path
+                        be_count += 1
+                        prefix = f"BE_{be_count:03d}"
+                    
+                    save_file = str(folder / f"{prefix}_{trade.model}_{trade.actual_r:+.1f}R.png")
+                    
+                    generate_trade_chart_v2(
                         candles=self.candles,
                         trade_result=trade,
                         decision_snapshot=decision_snapshot,
                         save_path=save_file,
                         show=False
                     )
-                    chart_count += 1
                 else:
                     print(f"   ⚠️ Could not find decision snapshot for trade {i+1}")
                     
             except Exception as e:
                 print(f"   ⚠️ Could not generate trade chart {i+1}: {e}")
         
-        print(f"✅ Generated {chart_count} annotated trade charts in {output_path}/")
+        total = win_count + loss_count + be_count
+        print(f"\n✅ Generated {total} annotated trade charts:")
+        print(f"   🟢 Wins:      {win_count}")
+        print(f"   🔴 Losses:    {loss_count}")
+        print(f"   🟡 Breakeven: {be_count}")
     
     def print_points_metrics(self):
         """Print detailed points/pips metrics"""
@@ -996,6 +1035,52 @@ class NOXAnalyzer:
         
         print("=" * 70)
 
+    def show_day_of_week_analysis(self):
+        """
+        Day-of-Week Performance Analysis
+        
+        Answers: Which days make money? Which quietly destroy equity?
+        
+        Diagnostic only - no auto-blocking (safe under strategy lock)
+        """
+        if not self.allowed_results:
+            print("\n❌ No trades to analyze. Run analysis first.")
+            return
+        
+        # Build trade objects with entry_time and r_multiple
+        trade_data = []
+        for trade in self.allowed_results:
+            # TradeResult uses entry_timestamp (string) and actual_r
+            entry_time = getattr(trade, 'entry_timestamp', None)
+            r_multiple = getattr(trade, 'actual_r', None)
+            
+            if entry_time and r_multiple is not None:
+                # Parse timestamp string to datetime
+                try:
+                    from datetime import datetime
+                    if isinstance(entry_time, str):
+                        # Handle ISO format timestamps
+                        entry_time = datetime.fromisoformat(entry_time.replace('Z', '+00:00'))
+                except:
+                    continue
+                
+                trade_data.append({
+                    'entry_time': entry_time,
+                    'r_multiple': r_multiple
+                })
+        
+        if not trade_data:
+            print("\n❌ No trades with timestamp and R data")
+            return
+        
+        print(f"\n📊 Analyzing {len(trade_data)} trades by day of week...")
+        
+        # Run analysis
+        report = analyze_day_of_week(trade_data)
+        
+        # Print formatted report
+        print_day_of_week_report(report)
+
 
 def main():
     """Main entry point for command-line usage"""
@@ -1087,11 +1172,12 @@ def run_interactive_menu(analyzer: NOXAnalyzer):
         print("  7. Advanced Quant Diagnostics")
         print("  8. 🎲 Monte Carlo DD Stress Test")
         print("  9. ⚡ VAPS & Circuit Breaker Analysis")
+        print(" 10. 📅 Day-of-Week Performance Analysis")
         print("  0. Exit")
         print("=" * 50)
         
         try:
-            choice = input("\n  Enter choice [0-9]: ").strip()
+            choice = input("\n  Enter choice [0-10]: ").strip()
         except (EOFError, KeyboardInterrupt):
             print("\n\n👋 Exiting...")
             break
@@ -1117,8 +1203,10 @@ def run_interactive_menu(analyzer: NOXAnalyzer):
             analyzer.run_monte_carlo_dd()
         elif choice == "9":
             analyzer.run_vaps_circuit_breaker_analysis()
+        elif choice == "10":
+            analyzer.show_day_of_week_analysis()
         else:
-            print("  ❌ Invalid choice. Enter 0-9.")
+            print("  ❌ Invalid choice. Enter 0-10.")
 
 
 if __name__ == "__main__":
