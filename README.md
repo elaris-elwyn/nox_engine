@@ -137,6 +137,15 @@ MIT License — see [LICENSE](LICENSE) for details.
 
 ---
 
+## 👨‍💻 Author
+
+**Lucario (Rubesh)**
+
+- 📧 Email: [rubesh0903@gmail.com](mailto:rubesh0903@gmail.com)
+- 🐙 GitHub: [@rubesh0903](https://github.com/rubesh0903)
+
+---
+
 ## 🤝 Contributing
 
 Contributions welcome! Please read the strategy documentation before submitting PRs.
@@ -149,5 +158,6 @@ Contributions welcome! Please read the strategy documentation before submitting 
 ---
 
 <p align="center">
-  <i>Built with discipline. Executed with precision.</i>
+  <i>Built with discipline. Executed with precision.</i><br>
+  <i>Created by Lucario (Rubesh) 🌑</i>
 </p>

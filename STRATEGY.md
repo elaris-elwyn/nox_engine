@@ -1,5 +1,7 @@
 # 📈 NOX ENGINE TRADING STRATEGY v3.1.7
 
+**Author:** Lucario (Rubesh) | **Email:** rubesh0903@gmail.com
+
 > *"Time reveals. Liquidity confirms. Execution follows."*
 
 This document explains the ICT-based trading strategy implemented in NOX Engine.

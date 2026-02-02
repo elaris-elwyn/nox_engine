@@ -1,6 +1,8 @@
 # 🚀 NOX ENGINE RUNBOOK v3.1.7
 ### *The Complete Guide to Running Your Institutional Trading System*
 
+**Author:** Lucario (Rubesh) | **Email:** rubesh0903@gmail.com
+
 ---
 
 ## 📋 Recent Updates

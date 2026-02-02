@@ -1,5 +1,7 @@
 # 📋 NOX ENGINE Changelog
 
+**Author:** Lucario (Rubesh) | **Email:** rubesh0903@gmail.com
+
 All notable changes to this project will be documented in this file.
 
 ---

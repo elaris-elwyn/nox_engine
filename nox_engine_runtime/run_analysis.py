@@ -2,6 +2,10 @@
 """
 NOX ENGINE - Post-Replay Analysis Runner
 
+Created by: Lucario (Rubesh)
+Email: rubesh0903@gmail.com
+License: MIT
+
 This script ties together all analysis components to evaluate
 NOX Engine performance after a replay session.
 

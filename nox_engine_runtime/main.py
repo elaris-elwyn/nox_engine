@@ -1,7 +1,11 @@
 """
-NOX ENGINE v3.1.2 - Main Entry Point
+NOX ENGINE v3.1.7 - Main Entry Point
 
 A deterministic market observer that thinks like ICT but behaves like software.
+
+Created by: Lucario (Rubesh)
+Email: rubesh0903@gmail.com
+License: MIT
 
 Features:
 - Removed Account Profile System (per copilot_context)
@@ -14,7 +18,11 @@ This is exactly how:
 - Quants validate hypotheses
 - Discretionary traders remove emotion
 """
-# 🔐 STRATEGY INTEGRITY CHECK (must be first)
+# 🎨 NOX ENGINE Banner (must be before strategy check for visual)
+from core.nox_banner import print_startup_banner
+print_startup_banner()
+
+# 🔐 STRATEGY INTEGRITY CHECK (must be first after banner)
 from core.strategy_guard import verify_strategy_integrity
 verify_strategy_integrity()
 from core.time_engine import TimeEngine
@@ -55,7 +63,7 @@ def main():
     
     # API Key (set via env or hardcode here)
     import os
-    os.environ["NOX_API_KEY"] = "vqnJ0rSaeFslVScaGHw3gASaaPPXE6E4"
+    os.environ["NOX_API_KEY"] = "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"  # Replace with your Massive API key
     
     # Symbol Configuration
     # Yahoo: ^NDX, ^GSPC, BTC-USD (indices only, no futures)
