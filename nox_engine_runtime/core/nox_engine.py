@@ -148,7 +148,14 @@ class NOXEngine:
             "range_swept": venom_conditions["range_swept"],
             "reversal_confirmed": venom_conditions["reversal_confirmed"]
         }
-        model_result = self.model_enforcer.evaluate(model_state)
+        
+        # v3.2.0: Pass time context for context-aware model selection
+        # SILVER_BULLET only evaluated in its precision windows (10-11 AM, 2-3 PM NY)
+        model_result = self.model_enforcer.evaluate(
+            model_state, 
+            trade_direction=structure.get("bias"),
+            time_ctx=time_state
+        )
         
         # GATE 6: CONFIDENCE SCORE (base + decay)
         snapshot_for_scoring = {

@@ -14,7 +14,9 @@ This is exactly how:
 - Quants validate hypotheses
 - Discretionary traders remove emotion
 """
-
+# 🔐 STRATEGY INTEGRITY CHECK (must be first)
+from core.strategy_guard import verify_strategy_integrity
+verify_strategy_integrity()
 from core.time_engine import TimeEngine
 from core.liquidity_engine import LiquidityEngine
 from core.structure_engine import StructureEngine

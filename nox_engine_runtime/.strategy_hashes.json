@@ -1,0 +1,18 @@
+{
+  "core/fsm_engine.py": "0964734fb25b5877b762ea084e3241c264ea191c9de1dcf5c9ac60cec71caf12",
+  "core/confidence_decay.py": "4bbdea9226b58948260e6a3cb1b741a444624634fbbe5b5beeb0313bd199c682",
+  "core/model_enforcer.py": "0d9c365dcec950f2a2ac968aabd4ac4d05fc52c886d1fe90720d5598a563da27",
+  "core/structure_engine.py": "5b362fd786b53df29f753ab876da86a8a5f7a344b41f795ee1180e08498da769",
+  "core/liquidity_engine.py": "b4e6ed76e339be2baee848e4f7c8c4a49088aab76ff5938c75c8c82c21e440d4",
+  "core/pd_array_engine.py": "bb0f450c7140200ed4f9b86aa7bc10b0d42eb834fb6965dfd53a668964a7a7c6",
+  "core/time_engine.py": "cc6d14c90089ac332c56cb4e23a4f09e0d9994f5b9543f0dcb8a53461bd3acfb",
+  "core/nox_engine.py": "cef73611fd3799ab03d915e30bd598fdca329a431c581d2bd5fc7f58e51d6676",
+  "replay/trailing_logic.py": "5f44499a5f8210cbd56e32fb5a20aaba4fd62bc8a5425018eb4ede75532abcc5",
+  "replay/trade_simulator.py": "6b6f321f98bfefb1e720641065896e9076b66d4710e24fb592ab93668c8ce252",
+  "replay/replay_runner.py": "6afb89ba02b8be4c86eba383a51262ab337101c928273841bb44b63d3481f0b8",
+  "models/2024_mentorship.json": "d409fee4e24a5eeed8353d74d4a7b666a48b56b73ac340c67de4929b5a9baa4f",
+  "models/silver_bullet.json": "cdbdf050608e0fc6b9305239cf2194d664255ffe0bb0eebd77adfb814bb2bba3",
+  "copilot/copilot_context.json": "d18628e134a35f2d98f6302f5f665e84edea3a16ca74714de9c10112e40bc20c",
+  "_created": "2026-02-02T13:31:47.824267",
+  "_version": "NOX_CORE_v1.0"
+}

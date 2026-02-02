@@ -249,39 +249,124 @@ class ModelEnforcer:
         
         return True
 
-    def evaluate(self, state, trade_direction: str = None):
+    # ═══════════════════════════════════════════════════════════════════════════
+    # CONTEXT-AWARE MODEL SELECTION (v3.2.0)
+    # ═══════════════════════════════════════════════════════════════════════════
+    # SILVER_BULLET and 2024_MENTORSHIP are not competitors.
+    # They are different tools for different moments.
+    #
+    # SILVER_BULLET: High precision, time-boxed, displacement + FVG, explosive moves
+    # 2024_MENTORSHIP: Structural, session-wide, runner-focused, asymmetric expansion
+    # ═══════════════════════════════════════════════════════════════════════════
+    
+    def is_silver_bullet_window(self, time_ctx: Dict[str, Any]) -> bool:
+        """
+        Check if current time is within SILVER_BULLET eligibility windows.
+        
+        SILVER_BULLET is ONLY eligible inside its specific time windows:
+            - 10:00 – 11:00 NY (NY_AM precision window)
+            - 14:00 – 15:00 NY (NY_PM precision window)
+        
+        Outside these windows → SILVER_BULLET is not evaluated at all.
+        
+        Args:
+            time_ctx: Time context dict with session, killzone, hour, time_str
+        
+        Returns:
+            True if inside SILVER_BULLET window
+        """
+        if not time_ctx:
+            return False
+        
+        session = time_ctx.get("session")
+        killzone = time_ctx.get("killzone")
+        
+        # Must be NY session
+        if session != "NY":
+            return False
+        
+        # Must be in NY_AM or NY_PM killzone
+        if killzone not in ["NY_AM", "NY_PM"]:
+            return False
+        
+        # Extract hour from time_str (format: "HH:MM")
+        time_str = time_ctx.get("time_str", "")
+        try:
+            hour = int(time_str.split(":")[0])
+        except (ValueError, IndexError):
+            return False
+        
+        # Check specific SILVER_BULLET windows (NY time / UTC depending on timezone_mode)
+        # NY_AM window: 10:00 - 11:00
+        # NY_PM window: 14:00 - 15:00
+        # Note: For UTC mode, these map to 14:30-16:00 and 18:30-20:00
+        # We check killzone which already handles timezone conversion
+        
+        if killzone == "NY_AM":
+            # In NY_AM killzone, SILVER_BULLET window is the second half (10-11 AM ET)
+            # UTC: ~15:00-16:00, time_str will reflect timezone_mode
+            return 10 <= hour < 11 or 15 <= hour < 16  # Support both ET and UTC
+        
+        if killzone == "NY_PM":
+            # In NY_PM killzone, SILVER_BULLET window is 14:00-15:00 ET
+            # UTC: ~19:00-20:00
+            return 14 <= hour < 15 or 19 <= hour < 20  # Support both ET and UTC
+        
+        return False
+
+    def evaluate(self, state, trade_direction: str = None, time_ctx: Dict[str, Any] = None):
         """
         Evaluate which model (if any) is allowed to act.
-        Returns the highest priority model that passes all checks.
         
-        NEW v2.0: TIER 2 models require HTF bias confirmation!
+        v3.2.0 CONTEXT-AWARE MODEL SELECTION:
+            1. SILVER_BULLET is ONLY evaluated in its time windows (10-11 AM, 2-3 PM NY)
+            2. 2024_MENTORSHIP is the default everywhere else
+            3. They are not competitors - different tools for different moments
         
         Args:
             state: Current market state dict
             trade_direction: Direction of potential trade ("bullish" or "bearish")
+            time_ctx: Time context from TimeEngine.evaluate() with session, killzone, time_str
         
         Returns:
             Dict with model_selected, reason, tier, risk_profile, etc.
         """
-        for model in self.priority_order:
-            if not self.check_conditions(model, state):
-                continue
-            
-            # ═══════════════════════════════════════════════════════════════════
-            # TIER 2 GATING: VENOM/UNICORN need HTF bias
-            # ═══════════════════════════════════════════════════════════════════
-            if model in self.TIER_2_MODELS:
+        
+        # ═══════════════════════════════════════════════════════════════════════
+        # STEP 1: SILVER_BULLET - Only in its specific time windows
+        # ═══════════════════════════════════════════════════════════════════════
+        if self.is_silver_bullet_window(time_ctx):
+            if self.check_conditions("SILVER_BULLET", state):
+                model = "SILVER_BULLET"
+                tier = 1
+                risk_profile = self.MODEL_RISK_PROFILES.get(model, {})
+                
                 if trade_direction:
-                    allowed, reason = self.is_tier2_allowed(model, trade_direction)
-                    if not allowed:
-                        continue  # Skip this model, try next
-            
-            # Model passes! Get its tier and risk profile
-            tier = 1 if model in self.TIER_1_MODELS else 2
+                    self.confirm_htf_bias(trade_direction, model)
+                
+                return {
+                    "model_selected": model,
+                    "reason": f"SILVER_BULLET conditions met in precision window",
+                    "conditions_checked": self.constraints[model]["requires"],
+                    "tier": tier,
+                    "risk_profile": risk_profile,
+                    "risk_multiplier": risk_profile.get("risk_multiplier", 1.0),
+                    "exit_style": risk_profile.get("exit_style", "fixed_tp"),
+                    "be_threshold_r": risk_profile.get("be_threshold_r", 1.5),
+                    "trail_start_r": risk_profile.get("trail_start_r", 2.0),
+                    "htf_bias_active": self._htf_bias_confirmed,
+                    "time_window": "SILVER_BULLET_PRECISION",
+                }
+        
+        # ═══════════════════════════════════════════════════════════════════════
+        # STEP 2: 2024_MENTORSHIP - Default model (session-wide, runner-focused)
+        # ═══════════════════════════════════════════════════════════════════════
+        if self.check_conditions("2024_MENTORSHIP", state):
+            model = "2024_MENTORSHIP"
+            tier = 1
             risk_profile = self.MODEL_RISK_PROFILES.get(model, {})
             
-            # If TIER 1 model selected, confirm HTF bias for future TIER 2 trades
-            if tier == 1 and trade_direction:
+            if trade_direction:
                 self.confirm_htf_bias(trade_direction, model)
             
             return {
@@ -291,12 +376,15 @@ class ModelEnforcer:
                 "tier": tier,
                 "risk_profile": risk_profile,
                 "risk_multiplier": risk_profile.get("risk_multiplier", 1.0),
-                "exit_style": risk_profile.get("exit_style", "standard"),
+                "exit_style": risk_profile.get("exit_style", "htf_trailing"),
                 "be_threshold_r": risk_profile.get("be_threshold_r", 1.0),
-                "trail_start_r": risk_profile.get("trail_start_r", 1.5),
+                "trail_start_r": risk_profile.get("trail_start_r", 2.0),
                 "htf_bias_active": self._htf_bias_confirmed,
             }
         
+        # ═══════════════════════════════════════════════════════════════════════
+        # NO MODEL SELECTED
+        # ═══════════════════════════════════════════════════════════════════════
         return {
             "model_selected": None,
             "reason": "No model conditions fully satisfied",

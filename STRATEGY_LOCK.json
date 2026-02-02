@@ -1,0 +1,51 @@
+{
+  "version": "NOX_CORE_v1.0",
+  "locked_files": [
+    "core/fsm_engine.py",
+    "core/confidence_decay.py",
+    "core/model_enforcer.py",
+    "core/structure_engine.py",
+    "core/liquidity_engine.py",
+    "core/pd_array_engine.py",
+    "core/time_engine.py",
+    "core/nox_engine.py",
+    "replay/trailing_logic.py",
+    "replay/trade_simulator.py",
+    "replay/replay_runner.py",
+    "models/2024_mentorship.json",
+    "models/silver_bullet.json",
+    "copilot/copilot_context.json"
+  ],
+  "lock_policy": "NO_AUTOMATED_MODIFICATION",
+  "allowed_changes": [
+    "analysis/",
+    "visuals/",
+    "run_analysis.py",
+    "analysis_demo.py",
+    "visualize_replay.py"
+  ],
+  "acceptable_performance": {
+    "win_rate": [0.30, 0.45],
+    "avg_r": [0.5, 1.5],
+    "profit_factor": [1.8, 3.5],
+    "fat_tail_ratio": [0.45, 0.75],
+    "denial_accuracy": [0.65, 0.80]
+  },
+  "validation_rules": {
+    "walk_forward_required": true,
+    "train_period": "3_months",
+    "validate_period": "1_month",
+    "test_period": "1_month",
+    "deny_if_denial_accuracy_drops": true
+  },
+  "forbidden_optimizations": [
+    "parameter_sweeping",
+    "grid_search",
+    "auto_sl_optimization",
+    "confidence_threshold_loops",
+    "rr_grid_search"
+  ],
+  "owner": "lucario",
+  "rule": "Any change to locked_files requires manual confirmation",
+  "created": "2026-02-02"
+}

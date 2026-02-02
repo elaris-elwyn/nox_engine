@@ -88,5 +88,16 @@
     "if_conflict_detected": "ASK_USER",
     "if_strategy_change_requested": "REJECT",
     "if_risk_rules_removed": "WARN"
+  },
+
+  "ai_restrictions": {
+    "no_signal_changes": true,
+    "no_threshold_loosening": true,
+    "no_rr_reduction": true,
+    "no_trade_frequency_increase": true,
+    "no_parameter_sweeping": true,
+    "no_grid_search": true,
+    "no_auto_sl_optimization": true,
+    "deny_if_denial_accuracy_drops": true
   }
 }
