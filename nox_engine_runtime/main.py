@@ -63,7 +63,7 @@ def main():
     
     # API Key (set via env or hardcode here)
     import os
-    os.environ["NOX_API_KEY"] = "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"  # Replace with your Massive API key
+    os.environ["NOX_API_KEY"] = "vqnJ0rSaeFslVScaGHw3gASaaPPXE6E4"  # Replace with your Massive API key
     
     # Symbol Configuration
     # Yahoo: ^NDX, ^GSPC, BTC-USD (indices only, no futures)
@@ -79,7 +79,7 @@ def main():
     INTERVAL = "15m"       # Candle interval: 1m, 5m, 15m, 30m, 1h, 1d
     
     # Date Range - Using Polygon for extended history
-    START_DATE = "2025-01-01"   # Format: "YYYY-MM-DD"
+    START_DATE = "2024-01-01"   # Format: "YYYY-MM-DD"
     END_DATE = "2026-01-01"     # Format: "YYYY-MM-DD"
     
     # VENOM Model: Opening Range Duration (minutes)

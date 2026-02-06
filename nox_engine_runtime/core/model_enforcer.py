@@ -4,10 +4,12 @@ from typing import Dict, List, Optional, Any, Tuple
 
 # Import risk management components
 try:
-    from .model_weight_optimizer import ModelWeightOptimizer, WeightAllocation
-    from .risk_budget_engine import RiskBudgetEngine, RiskStatus
+    from .model_weight_optimizer import ModelWeightOptimizer
+    from .risk_budget_engine import RiskBudgetEngine
     HAS_RISK_COMPONENTS = True
 except ImportError:
+    ModelWeightOptimizer = None  # type: ignore
+    RiskBudgetEngine = None  # type: ignore
     HAS_RISK_COMPONENTS = False
 
 
@@ -50,8 +52,8 @@ class ModelEnforcer:
     # LOCKED MODEL SET (v3.1.2)
     # ═══════════════════════════════════════════════════════════════════════════
     
-    ENABLED_MODELS = ["2024_MENTORSHIP", "SILVER_BULLET"]
-    DISABLED_MODELS = ["UNICORN", "VENOM", "MMXM"]
+    ENABLED_MODELS = ["2024_MENTORSHIP"]
+    DISABLED_MODELS = ["UNICORN", "VENOM", "MMXM","SILVER_BULLET"]
     
     # ═══════════════════════════════════════════════════════════════════════════
     # HARD TRADE LIMITS (REMOVED per copilot_context)
@@ -109,11 +111,12 @@ class ModelEnforcer:
         # v2.1: Risk Management Components
         # ═══════════════════════════════════════════════════════════════════════
         self.enable_risk_management = enable_risk_management and HAS_RISK_COMPONENTS
-        self.weight_optimizer: Optional[ModelWeightOptimizer] = None
-        self.risk_engine: Optional[RiskBudgetEngine] = None
+        self.weight_optimizer: Optional[Any] = None
+        self.risk_engine: Optional[Any] = None
+        self._model_weights: Dict[str, float] = {}  # Store computed weights
         
-        if self.enable_risk_management:
-            self.weight_optimizer = ModelWeightOptimizer(base_risk=0.01)
+        if self.enable_risk_management and ModelWeightOptimizer is not None and RiskBudgetEngine is not None:
+            self.weight_optimizer = ModelWeightOptimizer(min_trades=20)
             self.risk_engine = RiskBudgetEngine(daily_risk_pool=0.025)
         
         # v3.1.2: Only constraints for ENABLED models
@@ -144,23 +147,23 @@ class ModelEnforcer:
     # v3.1.2: HARD TRADE LIMITS
     # ═══════════════════════════════════════════════════════════════════════════
     
-    def can_take_trade(self, session: str = None) -> tuple:
+    def can_take_trade(self, session: Optional[str] = None) -> tuple:
         """
         Check if trade is allowed under hard limits.
         
         Returns:
             (allowed: bool, reason: str)
         """
-        if self._trades_today >= self.MAX_TRADES_PER_DAY:
+        if self.MAX_TRADES_PER_DAY is not None and self._trades_today >= self.MAX_TRADES_PER_DAY:
             return False, f"MAX_DAILY_REACHED: {self._trades_today}/{self.MAX_TRADES_PER_DAY} trades today"
         
         if session and session == self._current_session:
-            if self._trades_this_session >= self.MAX_TRADES_PER_SESSION:
+            if self.MAX_TRADES_PER_SESSION is not None and self._trades_this_session >= self.MAX_TRADES_PER_SESSION:
                 return False, f"MAX_SESSION_REACHED: {self._trades_this_session}/{self.MAX_TRADES_PER_SESSION} trades this session"
         
         return True, "Trade allowed"
     
-    def register_trade(self, session: str = None):
+    def register_trade(self, session: Optional[str] = None):
         """Register that a trade was taken."""
         self._trades_today += 1
         
@@ -170,7 +173,7 @@ class ModelEnforcer:
         else:
             self._trades_this_session += 1
     
-    def reset_daily(self):
+    def reset_trade_limits(self):
         """Reset daily counters (call at start of new day)."""
         self._trades_today = 0
         self._trades_this_session = 0
@@ -259,7 +262,7 @@ class ModelEnforcer:
     # 2024_MENTORSHIP: Structural, session-wide, runner-focused, asymmetric expansion
     # ═══════════════════════════════════════════════════════════════════════════
     
-    def is_silver_bullet_window(self, time_ctx: Dict[str, Any]) -> bool:
+    def is_silver_bullet_window(self, time_ctx: Optional[Dict[str, Any]]) -> bool:
         """
         Check if current time is within SILVER_BULLET eligibility windows.
         
@@ -275,7 +278,7 @@ class ModelEnforcer:
         Returns:
             True if inside SILVER_BULLET window
         """
-        if not time_ctx:
+        if time_ctx is None:
             return False
         
         session = time_ctx.get("session")
@@ -314,7 +317,7 @@ class ModelEnforcer:
         
         return False
 
-    def evaluate(self, state, trade_direction: str = None, time_ctx: Dict[str, Any] = None):
+    def evaluate(self, state, trade_direction: Optional[str] = None, time_ctx: Optional[Dict[str, Any]] = None):
         """
         Evaluate which model (if any) is allowed to act.
         
@@ -335,7 +338,7 @@ class ModelEnforcer:
         # ═══════════════════════════════════════════════════════════════════════
         # STEP 1: SILVER_BULLET - Only in its specific time windows
         # ═══════════════════════════════════════════════════════════════════════
-        if self.is_silver_bullet_window(time_ctx):
+        if "SILVER_BULLET" in self.ENABLED_MODELS and self.is_silver_bullet_window(time_ctx):
             if self.check_conditions("SILVER_BULLET", state):
                 model = "SILVER_BULLET"
                 tier = 1
@@ -361,7 +364,7 @@ class ModelEnforcer:
         # ═══════════════════════════════════════════════════════════════════════
         # STEP 2: 2024_MENTORSHIP - Default model (session-wide, runner-focused)
         # ═══════════════════════════════════════════════════════════════════════
-        if self.check_conditions("2024_MENTORSHIP", state):
+        if "2024_MENTORSHIP" in self.ENABLED_MODELS and self.check_conditions("2024_MENTORSHIP", state):
             model = "2024_MENTORSHIP"
             tier = 1
             risk_profile = self.MODEL_RISK_PROFILES.get(model, {})
@@ -461,13 +464,14 @@ class ModelEnforcer:
         if not self.enable_risk_management or not self.weight_optimizer:
             return
         
-        self.weight_optimizer.compute_weights(model_stats)
+        if self.weight_optimizer:
+            self._model_weights = self.weight_optimizer.normalize_weights(model_stats)
     
     def get_trade_risk(
         self,
         model: str,
         symbol: str,
-        session: str = None,
+        session: Optional[str] = None,
     ) -> Tuple[bool, float, str]:
         """
         Get risk-adjusted trade size for a model.
@@ -492,7 +496,7 @@ class ModelEnforcer:
             return True, default_risk, "Risk management disabled"
         
         # Get base risk from weight optimizer
-        base_risk = self.weight_optimizer.get_model_risk(model) if self.weight_optimizer else 0.005
+        base_risk = self.weight_optimizer.get_risk_for_model(model, self._model_weights) if self.weight_optimizer else 0.005
         
         # Check with risk budget engine
         if self.risk_engine:
@@ -513,7 +517,7 @@ class ModelEnforcer:
         risk_used: float,
         pnl: float,
         is_win: bool,
-        session: str = None,
+        session: Optional[str] = None,
     ):
         """
         Record a trade result for risk tracking.
@@ -555,7 +559,7 @@ class ModelEnforcer:
     
     def get_risk_status(self) -> Dict[str, Any]:
         """Get current risk management status."""
-        result = {
+        result: Dict[str, Any] = {
             "risk_management_enabled": self.enable_risk_management,
             "htf_bias": {
                 "confirmed": self._htf_bias_confirmed,
@@ -567,8 +571,8 @@ class ModelEnforcer:
         if self.enable_risk_management:
             if self.risk_engine:
                 result["risk_budget"] = self.risk_engine.get_status()
-            if self.weight_optimizer and self.weight_optimizer.allocation:
-                result["weight_allocation"] = self.weight_optimizer.get_allocation_summary()
+            if self.weight_optimizer and self._model_weights:
+                result["weight_allocation"] = self._model_weights
         
         return result
     
@@ -580,13 +584,14 @@ class ModelEnforcer:
         
         # Tier status
         print(f"\n  📊 TIER SYSTEM:")
-        print(f"     HTF Bias Confirmed: {'✅ ' + self._htf_bias_direction if self._htf_bias_confirmed else '❌ None'}")
+        bias_str = f"✅ {self._htf_bias_direction}" if self._htf_bias_confirmed and self._htf_bias_direction else "❌ None"
+        print(f"     HTF Bias Confirmed: {bias_str}")
         if self._htf_bias_model:
             print(f"     Confirmed By: {self._htf_bias_model}")
         
         # Weight allocation
-        if self.enable_risk_management and self.weight_optimizer:
-            self.weight_optimizer.print_allocation_report()
+        if self.enable_risk_management and self.weight_optimizer and self._model_weights:
+            self.weight_optimizer.print_weights(self._model_weights)
         
         # Risk budget
         if self.enable_risk_management and self.risk_engine:

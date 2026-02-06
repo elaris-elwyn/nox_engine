@@ -4,7 +4,42 @@
     "unit": "points",
     "multiplier": 1.0
   },
+  "I:NDX": {
+    "class": "INDEX",
+    "unit": "points",
+    "multiplier": 1.0
+  },
+  "NDX": {
+    "class": "INDEX",
+    "unit": "points",
+    "multiplier": 1.0
+  },
   "ES": {
+    "class": "INDEX",
+    "unit": "points",
+    "multiplier": 1.0
+  },
+  "I:SPX": {
+    "class": "INDEX",
+    "unit": "points",
+    "multiplier": 1.0
+  },
+  "SPX": {
+    "class": "INDEX",
+    "unit": "points",
+    "multiplier": 1.0
+  },
+  "I:DJI": {
+    "class": "INDEX",
+    "unit": "points",
+    "multiplier": 1.0
+  },
+  "DJI": {
+    "class": "INDEX",
+    "unit": "points",
+    "multiplier": 1.0
+  },
+  "YM": {
     "class": "INDEX",
     "unit": "points",
     "multiplier": 1.0
@@ -63,5 +98,35 @@
     "class": "COMMODITY",
     "unit": "points",
     "multiplier": 0.1
+  },
+  "X:BTCUSD": {
+    "class": "CRYPTO",
+    "unit": "points",
+    "multiplier": 1.0
+  },
+  "BTC": {
+    "class": "CRYPTO",
+    "unit": "points",
+    "multiplier": 1.0
+  },
+  "X:ETHUSD": {
+    "class": "CRYPTO",
+    "unit": "points",
+    "multiplier": 1.0
+  },
+  "ETH": {
+    "class": "CRYPTO",
+    "unit": "points",
+    "multiplier": 1.0
+  },
+  "C:EURUSD": {
+    "class": "FX",
+    "unit": "pips",
+    "pip_size": 0.0001
+  },
+  "C:GBPUSD": {
+    "class": "FX",
+    "unit": "pips",
+    "pip_size": 0.0001
   }
 }

@@ -55,6 +55,7 @@ from analysis.denial_accuracy import DenialAccuracyEvaluator
 from analysis.monte_carlo_dd import MonteCarloDD, run_monte_carlo_analysis
 from analysis.vaps_optimizer import VAPSOptimizer, EquityCurveCircuitBreaker, VolatilityRegime
 from analysis.day_of_week_analysis import analyze_day_of_week, print_day_of_week_report
+from analysis.asset_utils import detect_asset_type, format_metric_value, get_asset_summary
 
 # Visualization imports (optional - may not be installed)
 VISUALS_AVAILABLE = False
@@ -628,10 +629,17 @@ class NOXAnalyzer:
         print_metrics_report(metrics, self.symbol)  # type: ignore[misc]
 
     def print_core_metrics(self):
-        """Print core performance metrics: win_rate, avg_r, profit_factor"""
+        """Print core performance metrics: win_rate, avg_r, profit_factor, pips/points"""
         print("\n" + "="*60)
         print("📊 CORE PERFORMANCE METRICS")
         print("="*60)
+        
+        # Asset detection for proper pips/points display
+        asset_info = detect_asset_type(self.symbol)
+        unit = asset_info["unit"]
+        asset_type = asset_info["asset_type"].upper()
+        print(f"Asset: {self.symbol} ({asset_type} - {unit})")
+        print("-"*60)
 
         total_trades = len(self.allowed_results)
         winning_trades = len([t for t in self.allowed_results if t.actual_r > 0])
@@ -651,6 +659,49 @@ class NOXAnalyzer:
         print(f"Breakeven Trades: {breakeven_trades}")
         print(f"Average R:        {avg_r:.2f}")
         print(f"Profit Factor:    {profit_factor:.2f}")
+        
+        # Calculate pips/points metrics
+        if total_trades > 0:
+            print("\n" + "-"*60)
+            print(f"💹 {unit.upper()} METRICS")
+            print("-"*60)
+            
+            # Total risk (SL distance) in pips/points
+            total_risk_raw = sum(t.risk for t in self.allowed_results)
+            avg_risk_raw = total_risk_raw / total_trades
+            
+            # Total profit/loss in pips/points (risk * R-multiple)
+            total_pnl_raw = sum(t.risk * t.actual_r for t in self.allowed_results)
+            
+            # Max Favorable Excursion (MFE) - best potential
+            total_mfe_raw = sum(t.mfe for t in self.allowed_results)
+            avg_mfe_raw = total_mfe_raw / total_trades
+            
+            # Max Adverse Excursion (MAE) - worst drawdown
+            total_mae_raw = sum(t.mae for t in self.allowed_results)
+            avg_mae_raw = total_mae_raw / total_trades
+            
+            # Format with proper units
+            print(f"Avg Risk (SL):    {format_metric_value(avg_risk_raw, asset_info)}")
+            print(f"Total P&L:        {format_metric_value(total_pnl_raw, asset_info)}")
+            print(f"Avg MFE:          {format_metric_value(avg_mfe_raw, asset_info)}")
+            print(f"Avg MAE:          {format_metric_value(avg_mae_raw, asset_info)}")
+            
+            # Per-trade breakdown (top 5 best and worst)
+            sorted_by_pnl = sorted(self.allowed_results, key=lambda t: t.risk * t.actual_r, reverse=True)
+            
+            if len(sorted_by_pnl) >= 3:
+                print("\n" + "-"*60)
+                print(f"🏆 TOP 3 TRADES (by {unit})")
+                for i, trade in enumerate(sorted_by_pnl[:3], 1):
+                    pnl_raw = trade.risk * trade.actual_r
+                    print(f"   {i}. {trade.model}: {format_metric_value(pnl_raw, asset_info)} ({trade.actual_r:.1f}R)")
+                
+                print(f"\n❌ WORST 3 TRADES (by {unit})")
+                for i, trade in enumerate(sorted_by_pnl[-3:], 1):
+                    pnl_raw = trade.risk * trade.actual_r
+                    print(f"   {i}. {trade.model}: {format_metric_value(pnl_raw, asset_info)} ({trade.actual_r:.1f}R)")
+        
         print("="*60)
 
     def run_position_sizing_simulator(self):
@@ -1119,8 +1170,8 @@ def main():
     )
     parser.add_argument(
         "--symbol", "-s",
-        default="EURUSD",
-        help="Trading symbol for proper pip/point calculations (default: EURUSD)"
+        default="I:NDX",
+        help="Trading symbol for proper pip/point calculations (default: I:NDX)"
     )
     parser.add_argument(
         "--no-menu",
