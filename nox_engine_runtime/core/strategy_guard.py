@@ -127,8 +127,14 @@ def verify_strategy_integrity(strict: bool = True) -> Dict[str, Any]:
         }
     
     # Load baseline hashes
-    with open(hashes_path, "r") as f:
-        baseline = json.load(f)
+    try:
+        with open(hashes_path, "r") as f:
+            baseline = json.load(f)
+    except (json.JSONDecodeError, ValueError):
+        # Corrupted hashes file - regenerate
+        print("⚠️  Corrupted hashes file detected. Regenerating...")
+        hashes_path.unlink()
+        return verify_strategy_integrity(strict=strict)
     
     # Check each locked file
     violations = []
@@ -251,7 +257,13 @@ def check_performance_envelope(metrics: Dict[str, float]) -> Dict[str, Any]:
 
 
 if __name__ == "__main__":
-    # Manual verification
-    print("Running strategy integrity check...\n")
-    result = verify_strategy_integrity(strict=False)
-    print(f"\nResult: {json.dumps(result, indent=2)}")
+    import sys
+    
+    if "--regenerate" in sys.argv or "-r" in sys.argv:
+        print("Regenerating strategy hashes...\n")
+        update_baseline_hashes()
+    else:
+        # Manual verification
+        print("Running strategy integrity check...\n")
+        result = verify_strategy_integrity(strict=False)
+        print(f"\nResult: {json.dumps(result, indent=2)}")
